@@ -30,64 +30,92 @@
     <main class="conteudo">
      <div class="pagina">
 
-      <!-- ===== AULAS ===== -->
-      <section id="secAulas">
+      <!-- ===== CURSOS E AULAS ===== -->
+      <section id="secConteudo">
         <div class="sobretitulo">Gestão</div>
-        <div class="cabecalho"><h1 class="titulo-xl">Gerenciar aulas</h1>
-          <div class="direita"><span class="chip"><span id="qtdAulas">0</span> aulas</span></div></div>
+        <div class="cabecalho"><h1 class="titulo-xl">Cursos e aulas</h1>
+          <div class="direita"><span class="chip"><span id="qtdCursos">0</span> cursos</span></div></div>
         <hr class="separador">
 
         <div class="card">
-          <h2 class="titulo-m" id="tituloFormAula">Nova aula</h2>
-          <form id="formAula" class="grade">
-            <div><label>Módulo</label><input id="aModulo" list="listaModulos" placeholder="Ex.: Língua Portuguesa"><datalist id="listaModulos"></datalist></div>
-            <div><label>Ordem (menor aparece primeiro)</label><input id="aOrdem" type="number" step="any" required></div>
-            <div class="todo"><label>Título da aula</label><input id="aTitulo" required></div>
-            <div class="todo"><label>Link do vídeo (YouTube, Vimeo, Google Drive ou embed do Panda)</label><input id="aVideo" type="url" placeholder="https://"></div>
-            <div class="todo"><label>Link do material em PDF (opcional)</label><input id="aMaterial" type="url" placeholder="https://"></div>
-            <div class="todo"><label>Descrição (opcional)</label><textarea id="aDescricao" rows="3"></textarea></div>
+          <h2 class="titulo-m" id="tituloFormCurso">Novo curso</h2>
+          <p class="ajuda">Cada curso é um produto separado. O aluno só vê os cursos que você liberar para ele.</p>
+          <form id="formCurso" class="grade">
+            <div><label>Nome do curso</label><input id="cNome" required placeholder="Ex.: PCPE · Agente"></div>
+            <div><label>Ordem (menor aparece primeiro)</label><input id="cOrdem" type="number" step="any" required></div>
+            <div class="todo"><label>Descrição curta (opcional)</label><input id="cDescricao"></div>
             <div class="todo botoes" style="margin-bottom:0">
-              <button class="btn primario" type="submit">Salvar aula</button>
-              <button class="btn" type="button" id="cancelarAula" hidden>Cancelar edição</button>
+              <button class="btn primario" type="submit">Salvar curso</button>
+              <button class="btn" type="button" id="cancelarCurso" hidden>Cancelar edição</button>
             </div>
-            <div class="todo msg" id="msgAula"></div>
+            <div class="todo msg" id="msgCurso"></div>
           </form>
+          <div class="tabela-wrap" style="margin-top:18px"><table>
+            <thead><tr><th>Ordem</th><th>Curso</th><th>Alunos</th><th></th></tr></thead>
+            <tbody id="tabelaCursos"></tbody>
+          </table></div>
         </div>
 
         <div class="card">
-          <h2 class="titulo-m">Aulas publicadas</h2>
-          <div class="tabela-wrap"><table>
-            <thead><tr><th>Ordem</th><th>Módulo</th><th>Título</th><th></th></tr></thead>
-            <tbody id="tabelaAulas"></tbody>
-          </table></div>
+          <h2 class="titulo-m">Aulas do curso</h2>
+          <label for="cursoSel">Curso</label>
+          <select id="cursoSel"></select>
+          <div id="blocoAulas">
+            <h3 class="mod-titulo" id="tituloFormAula" style="margin-top:22px">Nova aula</h3>
+            <form id="formAula" class="grade">
+              <div><label>Módulo</label><input id="aModulo" list="listaModulos" placeholder="Ex.: Língua Portuguesa"><datalist id="listaModulos"></datalist></div>
+              <div><label>Ordem (menor aparece primeiro)</label><input id="aOrdem" type="number" step="any" required></div>
+              <div class="todo"><label>Título da aula</label><input id="aTitulo" required></div>
+              <div class="todo"><label>Link do vídeo (YouTube, Vimeo, Google Drive ou embed do Panda)</label><input id="aVideo" type="url" placeholder="https://"></div>
+              <div class="todo"><label>Link do material em PDF (opcional)</label><input id="aMaterial" type="url" placeholder="https://"></div>
+              <div class="todo"><label>Descrição (opcional)</label><textarea id="aDescricao" rows="3"></textarea></div>
+              <div class="todo botoes" style="margin-bottom:0">
+                <button class="btn primario" type="submit">Salvar aula</button>
+                <button class="btn" type="button" id="cancelarAula" hidden>Cancelar edição</button>
+              </div>
+              <div class="todo msg" id="msgAula"></div>
+            </form>
+            <div class="tabela-wrap" style="margin-top:18px"><table>
+              <thead><tr><th>Ordem</th><th>Módulo</th><th>Título</th><th></th></tr></thead>
+              <tbody id="tabelaAulas"></tbody>
+            </table></div>
+          </div>
+          <p class="ajuda" id="semCursos" hidden style="margin-top:14px">Crie um curso acima para começar a cadastrar aulas.</p>
         </div>
       </section>
 
       <!-- ===== ALUNOS ===== -->
       <section id="secAlunos" class="mt" style="padding-top:10px">
         <div class="sobretitulo">Gestão</div>
-        <div class="cabecalho"><h1 class="titulo-xl">Alunos</h1>
+        <div class="cabecalho"><h1 class="titulo-xl">Alunos e acessos</h1>
           <div class="direita"><span class="chip"><span id="qtdAlunos">0</span> alunos</span></div></div>
         <hr class="separador">
 
         <div class="card">
-          <h2 class="titulo-m">Liberar acesso</h2>
+          <h2 class="titulo-m">Liberar cursos</h2>
           <p class="ajuda">
-            Coloque um e-mail por linha. Cada aluno recebe um e-mail com o link para criar a própria senha.
-            Opcional: depois do e-mail, uma vírgula e o nome (ex.: <code>maria@gmail.com, Maria Souza</code>).
+            Coloque um e-mail por linha (opcional: vírgula e o nome, ex.: <code>maria@gmail.com, Maria Souza</code>)
+            e marque os cursos que essas pessoas compraram. Quem já é aluno só ganha os cursos novos, sem perder os antigos.
+            Quem é novo recebe um e-mail para criar a senha.
           </p>
           <form id="formAlunos">
             <textarea id="listaEmails" rows="4" placeholder="aluno1@gmail.com&#10;aluno2@hotmail.com, João Silva" required></textarea>
-            <div class="botoes" style="margin-bottom:0"><button class="btn primario" type="submit">Liberar acesso e enviar e-mails</button></div>
+            <label>Cursos a liberar</label>
+            <div class="checks" id="checksLiberar"></div>
+            <label class="check-linha"><input type="checkbox" id="reenviar"> Reenviar o e-mail de senha também para quem já tem conta</label>
+            <div class="botoes" style="margin-bottom:0"><button class="btn primario" type="submit">Liberar acesso</button></div>
             <div class="msg" id="msgAlunos"></div>
           </form>
         </div>
 
         <div class="card">
           <h2 class="titulo-m">Lista de alunos</h2>
-          <input id="buscaAluno" placeholder="Buscar por e-mail ou nome" style="margin-bottom:10px">
-          <div class="tabela-wrap"><table>
-            <thead><tr><th>E-mail</th><th>Nome</th><th>Acesso</th><th></th></tr></thead>
+          <div class="grade">
+            <div><input id="buscaAluno" placeholder="Buscar por e-mail ou nome"></div>
+            <div><select id="filtroCurso"></select></div>
+          </div>
+          <div class="tabela-wrap" style="margin-top:10px"><table>
+            <thead><tr><th>Aluno</th><th>Cursos</th><th>Acesso</th><th></th></tr></thead>
             <tbody id="tabelaAlunos"></tbody>
           </table></div>
         </div>
@@ -99,12 +127,24 @@
   </div>
 </div>
 
+<!-- Editar cursos de um aluno -->
+<dialog id="dlgAcessos">
+  <h2 class="titulo-m" style="margin-bottom:4px">Cursos do aluno</h2>
+  <p class="ajuda" id="dlgEmail"></p>
+  <div class="checks" id="checksAluno"></div>
+  <div class="botoes" style="margin-bottom:0">
+    <button class="btn primario" id="dlgSalvar">Salvar</button>
+    <button class="btn" id="dlgCancelar">Cancelar</button>
+  </div>
+  <div class="msg" id="dlgMsg"></div>
+</dialog>
+
 <script type="module">
   import { auth, db, FIREBASE, chaveEmail, esc, erroPt, preencherMarca, montarShell, marcarAtivo } from "./comum.js";
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getAuth, onAuthStateChanged, signOut, sendPasswordResetEmail, createUserWithEmailAndPassword }
     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import { doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, getDocs, collection, query, orderBy, serverTimestamp }
+  import { doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, getDocs, collection, serverTimestamp, arrayUnion }
     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   preencherMarca();
@@ -112,83 +152,188 @@
   const $ = id => document.getElementById(id);
   const mostrar = tela => ["telaCarregando", "telaSemAcesso", "telaApp"].forEach(t => ($(t).hidden = t !== tela));
   const aviso = (el, t, tipo = "erro") => { $(el).textContent = t; $(el).className = ($(el).className.includes("todo") ? "todo " : "") + "msg " + tipo; };
+  const porOrdem = (a, b) => (Number(a.ordem) || 0) - (Number(b.ordem) || 0) || String(a.nome || a.titulo).localeCompare(String(b.nome || b.titulo));
+  const proximaOrdem = lista => lista.length ? Math.floor(Math.max(...lista.map(x => Number(x.ordem) || 0)) / 10) * 10 + 10 : 10;
+  const DEMO = location.hostname === "localhost" && location.search.includes("demo");
 
-  // Menu: destaca a seção conforme o #aulas / #alunos
+  // ================= Camada de dados =================
+  // Firestore: cursos/{id}, cursos/{id}/aulas/{id}, alunos/{email} { nome, ativo, cursos: [ids] }
+  const auth2 = DEMO ? null : getAuth(initializeApp(FIREBASE, "criador-de-contas"));
+  function senhaAleatoria() { const b = new Uint8Array(24); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)); }
+
+  const api = DEMO ? demoApi() : {
+    async cursos() { return (await getDocs(collection(db, "cursos"))).docs.map(d => ({ id: d.id, ...d.data() })); },
+    salvarCurso: (id, dados) => id ? setDoc(doc(db, "cursos", id), dados) : addDoc(collection(db, "cursos"), dados),
+    apagarCurso: id => deleteDoc(doc(db, "cursos", id)),
+    async aulas(c) { return (await getDocs(collection(db, "cursos", c, "aulas"))).docs.map(d => ({ id: d.id, ...d.data() })); },
+    salvarAula: (c, id, dados) => id ? setDoc(doc(db, "cursos", c, "aulas", id), dados) : addDoc(collection(db, "cursos", c, "aulas"), dados),
+    apagarAula: (c, id) => deleteDoc(doc(db, "cursos", c, "aulas", id)),
+    async alunos() { return (await getDocs(collection(db, "alunos"))).docs.map(d => ({ email: d.id, ...d.data() })); },
+    definirCursos: (email, lista) => updateDoc(doc(db, "alunos", email), { cursos: lista }),
+    definirAtivo: (email, ativo) => updateDoc(doc(db, "alunos", email), { ativo }),
+    reenviarSenha: email => sendPasswordResetEmail(auth, email),
+    async liberar(email, nome, novosCursos, reenviar) {
+      const dados = { ativo: true, cursos: arrayUnion(...novosCursos) };
+      if (nome) dados.nome = nome;
+      const ref = doc(db, "alunos", email);
+      if (!(await getDoc(ref)).exists()) dados.criadoEm = serverTimestamp();
+      await setDoc(ref, dados, { merge: true });
+      let nova = false;
+      try { await createUserWithEmailAndPassword(auth2, email, senhaAleatoria()); await signOut(auth2); nova = true; }
+      catch (err) { if (err.code !== "auth/email-already-in-use") throw err; }
+      if (nova || reenviar) await sendPasswordResetEmail(auth, email);
+      return nova;
+    },
+  };
+
+  function demoApi() {
+    const m = { cursos: [{ id: "pcpe", nome: "PCPE · Agente", ordem: 10, descricao: "Curso completo." }, { id: "ppe", nome: "PPPE · Polícia Penal", ordem: 20 }],
+      aulas: { pcpe: [{ id: "a1", modulo: "Português", titulo: "Interpretação de textos", ordem: 10 }], ppe: [] },
+      alunos: [{ email: "maria@gmail.com", nome: "Maria Souza", ativo: true, cursos: ["pcpe"] }, { email: "joao@hotmail.com", nome: "", ativo: false, cursos: ["pcpe", "ppe"] }] };
+    let n = 1; const id = () => "novo" + n++;
+    const clone = x => JSON.parse(JSON.stringify(x));
+    return {
+      cursos: async () => clone(m.cursos),
+      salvarCurso: async (i, d) => { if (i) Object.assign(m.cursos.find(c => c.id === i), d); else { const c = { id: id(), ...d }; m.cursos.push(c); m.aulas[c.id] = []; } },
+      apagarCurso: async i => { m.cursos = m.cursos.filter(c => c.id !== i); },
+      aulas: async c => clone(m.aulas[c] || []),
+      salvarAula: async (c, i, d) => { const l = m.aulas[c]; if (i) Object.assign(l.find(a => a.id === i), d); else l.push({ id: id(), ...d }); },
+      apagarAula: async (c, i) => { m.aulas[c] = m.aulas[c].filter(a => a.id !== i); },
+      alunos: async () => clone(m.alunos),
+      definirCursos: async (e, l) => { m.alunos.find(a => a.email === e).cursos = l; },
+      definirAtivo: async (e, v) => { m.alunos.find(a => a.email === e).ativo = v; },
+      reenviarSenha: async () => {},
+      liberar: async (e, nome, novos) => {
+        let a = m.alunos.find(x => x.email === e); const nova = !a;
+        if (!a) m.alunos.push(a = { email: e, nome: "", ativo: true, cursos: [] });
+        a.ativo = true; if (nome) a.nome = nome; a.cursos = [...new Set([...a.cursos, ...novos])];
+        return nova;
+      },
+    };
+  }
+
+  // ================= Início =================
   function secaoAtual() {
     const alunos = location.hash === "#alunos";
-    marcarAtivo(alunos ? "admin-alunos" : "admin-aulas", alunos ? "Alunos" : "Gerenciar aulas", alunos ? "alunos" : "admin");
-    $(alunos ? "secAlunos" : "secAulas").scrollIntoView();
+    marcarAtivo(alunos ? "admin-alunos" : "admin-conteudo", alunos ? "Alunos e acessos" : "Cursos e aulas", alunos ? "alunos" : "admin");
+    $(alunos ? "secAlunos" : "secConteudo").scrollIntoView();
   }
   window.addEventListener("hashchange", secaoAtual);
 
-  // App secundário: cria contas de alunos sem deslogar o admin
-  const auth2 = getAuth(initializeApp(FIREBASE, "criador-de-contas"));
-  function senhaAleatoria() {
-    const b = new Uint8Array(24); crypto.getRandomValues(b);
-    return btoa(String.fromCharCode(...b));
+  async function abrirPainel(email, sair) {
+    montarShell({ ativo: "admin-conteudo", ehAdmin: true, email, aoSair: sair });
+    mostrar("telaApp");
+    await carregarAlunos();   // primeiro: a tabela de cursos mostra quantos alunos cada um tem
+    await carregarCursos();
+    desenharAlunos();         // de novo, agora com os nomes dos cursos
+    secaoAtual();
   }
 
-  onAuthStateChanged(auth, async user => {
-    if (!user) { mostrar("telaSemAcesso"); return; }
-    try {
-      const adm = await getDoc(doc(db, "admins", chaveEmail(user.email)));
-      if (!adm.exists()) {
-        $("textoSemAcesso").textContent = `A conta ${user.email} não é administradora.`;
-        mostrar("telaSemAcesso"); return;
-      }
-      montarShell({ ativo: "admin-aulas", ehAdmin: true, email: user.email, aoSair: () => signOut(auth) });
-      mostrar("telaApp");
-      secaoAtual();
-      await Promise.all([carregarAulas(), carregarAlunos()]);
-    } catch (err) {
-      $("textoSemAcesso").textContent = erroPt(err);
-      mostrar("telaSemAcesso");
-    }
-  });
+  // ================= CURSOS =================
+  let cursos = [], editCurso = null;
+  const nomeCurso = id => cursos.find(c => c.id === id)?.nome || "(curso apagado)";
 
-  // ================= AULAS =================
-  let aulas = [], editando = null;
+  async function carregarCursos() {
+    cursos = (await api.cursos()).sort(porOrdem);
+    $("qtdCursos").textContent = cursos.length;
+    $("tabelaCursos").innerHTML = cursos.map(c => `
+      <tr><td>${esc(c.ordem)}</td><td><b>${esc(c.nome)}</b>${c.descricao ? `<div class="ajuda" style="margin:2px 0 0">${esc(c.descricao)}</div>` : ""}</td>
+      <td>${alunos.filter(a => (a.cursos || []).includes(c.id)).length}</td>
+      <td class="acoes-td">
+        <button class="btn peq" data-ver="${esc(c.id)}">Aulas</button>
+        <button class="btn peq" data-editar="${esc(c.id)}">Editar</button>
+        <button class="btn peq" data-apagar="${esc(c.id)}">Apagar</button>
+      </td></tr>`).join("") || `<tr><td colspan="4" style="color:var(--suave)">Nenhum curso ainda.</td></tr>`;
+
+    // Seletores de curso
+    const atual = $("cursoSel").value;
+    $("cursoSel").innerHTML = cursos.map(c => `<option value="${esc(c.id)}">${esc(c.nome)}</option>`).join("");
+    if (cursos.some(c => c.id === atual)) $("cursoSel").value = atual;
+    $("blocoAulas").hidden = !cursos.length; $("semCursos").hidden = !!cursos.length;
+    $("checksLiberar").innerHTML = cursos.map(c => `<label><input type="checkbox" value="${esc(c.id)}">${esc(c.nome)}</label>`).join("") || `<span class="ajuda">Crie um curso primeiro.</span>`;
+    const f = $("filtroCurso").value;
+    $("filtroCurso").innerHTML = `<option value="">Todos os cursos</option>` + cursos.map(c => `<option value="${esc(c.id)}">Só quem tem: ${esc(c.nome)}</option>`).join("");
+    $("filtroCurso").value = cursos.some(c => c.id === f) ? f : "";
+    if (!editCurso) limparFormCurso();
+    await carregarAulas();
+  }
+
+  function limparFormCurso() {
+    editCurso = null; $("formCurso").reset();
+    $("cOrdem").value = proximaOrdem(cursos);
+    $("tituloFormCurso").textContent = "Novo curso"; $("cancelarCurso").hidden = true;
+  }
+  $("cancelarCurso").onclick = limparFormCurso;
+
+  $("formCurso").onsubmit = async e => {
+    e.preventDefault();
+    const dados = { nome: $("cNome").value.trim(), ordem: Number($("cOrdem").value), descricao: $("cDescricao").value.trim() };
+    try { await api.salvarCurso(editCurso, dados); editCurso = null; aviso("msgCurso", "Curso salvo.", "ok"); await carregarCursos(); }
+    catch (err) { aviso("msgCurso", erroPt(err)); }
+  };
+
+  $("tabelaCursos").onclick = async e => {
+    const { ver, editar, apagar } = e.target.dataset;
+    if (ver) { $("cursoSel").value = ver; await carregarAulas(); $("cursoSel").scrollIntoView({ behavior: "smooth", block: "center" }); }
+    if (editar) {
+      const c = cursos.find(x => x.id === editar); editCurso = editar;
+      $("cNome").value = c.nome || ""; $("cOrdem").value = c.ordem ?? ""; $("cDescricao").value = c.descricao || "";
+      $("tituloFormCurso").textContent = "Editando: " + c.nome; $("cancelarCurso").hidden = false;
+      $("formCurso").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    if (apagar) {
+      const c = cursos.find(x => x.id === apagar);
+      try {
+        const qtd = (await api.aulas(apagar)).length;
+        if (qtd) return alert(`O curso "${c.nome}" ainda tem ${qtd} aula(s). Apague as aulas antes de apagar o curso.`);
+        if (!confirm(`Apagar o curso "${c.nome}"? Não dá para desfazer.`)) return;
+        await api.apagarCurso(apagar); if (editCurso === apagar) editCurso = null; await carregarCursos();
+      } catch (err) { alert(erroPt(err)); }
+    }
+  };
+
+  // ================= AULAS (do curso selecionado) =================
+  let aulas = [], editAula = null;
+  $("cursoSel").onchange = () => { editAula = null; carregarAulas(); };
 
   async function carregarAulas() {
-    const snap = await getDocs(query(collection(db, "aulas"), orderBy("ordem")));
-    aulas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    $("qtdAulas").textContent = aulas.length;
+    const c = $("cursoSel").value;
+    aulas = c ? (await api.aulas(c)).sort(porOrdem) : [];
     $("tabelaAulas").innerHTML = aulas.map(a => `
       <tr><td>${esc(a.ordem)}</td><td>${a.modulo ? `<span class="tag">${esc(a.modulo)}</span>` : ""}</td><td>${esc(a.titulo)}</td>
       <td class="acoes-td">
         <button class="btn peq" data-editar="${esc(a.id)}">Editar</button>
         <button class="btn peq" data-apagar="${esc(a.id)}">Apagar</button>
-      </td></tr>`).join("") || `<tr><td colspan="4" style="color:var(--suave)">Nenhuma aula ainda.</td></tr>`;
+      </td></tr>`).join("") || `<tr><td colspan="4" style="color:var(--suave)">Nenhuma aula neste curso ainda.</td></tr>`;
     $("listaModulos").innerHTML = [...new Set(aulas.map(a => a.modulo).filter(Boolean))].map(m => `<option value="${esc(m)}">`).join("");
-    if (!editando) limparFormAula();
+    if (!editAula) limparFormAula();
   }
 
   function limparFormAula() {
-    editando = null;
-    $("formAula").reset();
+    editAula = null; $("formAula").reset();
     $("aModulo").value = aulas.length ? aulas[aulas.length - 1].modulo || "" : "";
-    $("aOrdem").value = aulas.length ? Math.floor(Math.max(...aulas.map(a => Number(a.ordem) || 0)) / 10) * 10 + 10 : 10;
-    $("tituloFormAula").textContent = "Nova aula";
+    $("aOrdem").value = proximaOrdem(aulas);
+    $("tituloFormAula").textContent = "Nova aula em " + nomeCurso($("cursoSel").value);
     $("cancelarAula").hidden = true;
   }
+  $("cancelarAula").onclick = limparFormAula;
 
   $("tabelaAulas").onclick = async e => {
-    const idEd = e.target.dataset.editar, idAp = e.target.dataset.apagar;
-    if (idEd) {
-      const a = aulas.find(x => x.id === idEd); editando = idEd;
-      $("aModulo").value = a.modulo || ""; $("aOrdem").value = a.ordem; $("aTitulo").value = a.titulo || "";
+    const { editar, apagar } = e.target.dataset;
+    if (editar) {
+      const a = aulas.find(x => x.id === editar); editAula = editar;
+      $("aModulo").value = a.modulo || ""; $("aOrdem").value = a.ordem ?? ""; $("aTitulo").value = a.titulo || "";
       $("aVideo").value = a.video || ""; $("aMaterial").value = a.material || ""; $("aDescricao").value = a.descricao || "";
       $("tituloFormAula").textContent = "Editando: " + a.titulo; $("cancelarAula").hidden = false;
       $("formAula").scrollIntoView({ behavior: "smooth", block: "center" });
     }
-    if (idAp) {
-      const a = aulas.find(x => x.id === idAp);
+    if (apagar) {
+      const a = aulas.find(x => x.id === apagar);
       if (!confirm(`Apagar a aula "${a.titulo}"? Não dá para desfazer.`)) return;
-      try { await deleteDoc(doc(db, "aulas", idAp)); if (editando === idAp) editando = null; await carregarAulas(); }
+      try { await api.apagarAula($("cursoSel").value, apagar); if (editAula === apagar) editAula = null; await carregarAulas(); }
       catch (err) { alert(erroPt(err)); }
     }
   };
-  $("cancelarAula").onclick = limparFormAula;
 
   $("formAula").onsubmit = async e => {
     e.preventDefault();
@@ -196,74 +341,101 @@
       modulo: $("aModulo").value.trim(), ordem: Number($("aOrdem").value), titulo: $("aTitulo").value.trim(),
       video: $("aVideo").value.trim(), material: $("aMaterial").value.trim(), descricao: $("aDescricao").value.trim(),
     };
-    try {
-      if (editando) await setDoc(doc(db, "aulas", editando), dados);
-      else await addDoc(collection(db, "aulas"), dados);
-      editando = null;
-      aviso("msgAula", "Aula salva.", "ok");
-      await carregarAulas();
-    } catch (err) { aviso("msgAula", erroPt(err)); }
+    try { await api.salvarAula($("cursoSel").value, editAula, dados); editAula = null; aviso("msgAula", "Aula salva.", "ok"); await carregarAulas(); }
+    catch (err) { aviso("msgAula", erroPt(err)); }
   };
 
   // ================= ALUNOS =================
   let alunos = [];
 
   async function carregarAlunos() {
-    const snap = await getDocs(collection(db, "alunos"));
-    alunos = snap.docs.map(d => ({ email: d.id, ...d.data() })).sort((a, b) => a.email.localeCompare(b.email));
+    alunos = (await api.alunos()).sort((a, b) => a.email.localeCompare(b.email));
     $("qtdAlunos").textContent = alunos.length;
     desenharAlunos();
   }
 
   function desenharAlunos() {
-    const q = $("buscaAluno").value.trim().toLowerCase();
-    const lista = alunos.filter(a => !q || a.email.includes(q) || String(a.nome || "").toLowerCase().includes(q));
+    const q = $("buscaAluno").value.trim().toLowerCase(), fc = $("filtroCurso").value;
+    const lista = alunos.filter(a => (!q || a.email.includes(q) || String(a.nome || "").toLowerCase().includes(q))
+      && (!fc || (a.cursos || []).includes(fc)));
     $("tabelaAlunos").innerHTML = lista.map(a => `
-      <tr><td>${esc(a.email)}</td><td>${esc(a.nome)}</td>
+      <tr><td><b>${esc(a.nome || "—")}</b><div class="ajuda" style="margin:0">${esc(a.email)}</div></td>
+      <td><div class="tags">${(a.cursos || []).map(id => `<span class="tag">${esc(nomeCurso(id))}</span>`).join("") || `<span class="ajuda" style="margin:0">Nenhum</span>`}</div></td>
       <td><span class="estado ${a.ativo ? "on" : "off"}">${a.ativo ? "Liberado" : "Bloqueado"}</span></td>
       <td class="acoes-td">
-        <button class="btn peq" data-alternar="${esc(a.email)}">${a.ativo ? "Bloquear" : "Liberar"}</button>
-        <button class="btn peq" data-senha="${esc(a.email)}">Reenviar e-mail de senha</button>
-      </td></tr>`).join("") || `<tr><td colspan="4" style="color:var(--suave)">Nenhum aluno.</td></tr>`;
+        <button class="btn peq" data-cursos="${esc(a.email)}">Cursos</button>
+        <button class="btn peq" data-alternar="${esc(a.email)}">${a.ativo ? "Bloquear" : "Desbloquear"}</button>
+        <button class="btn peq" data-senha="${esc(a.email)}">Reenviar senha</button>
+      </td></tr>`).join("") || `<tr><td colspan="4" style="color:var(--suave)">Nenhum aluno encontrado.</td></tr>`;
   }
   $("buscaAluno").oninput = desenharAlunos;
+  $("filtroCurso").onchange = desenharAlunos;
 
+  // Editar cursos de um aluno
+  let dlgEmail = null;
   $("tabelaAlunos").onclick = async e => {
-    const alt = e.target.dataset.alternar, sen = e.target.dataset.senha;
+    const { cursos: cur, alternar, senha } = e.target.dataset;
     try {
-      if (alt) {
-        const a = alunos.find(x => x.email === alt);
-        await updateDoc(doc(db, "alunos", alt), { ativo: !a.ativo });
-        await carregarAlunos();
+      if (cur) {
+        const a = alunos.find(x => x.email === cur); dlgEmail = cur;
+        $("dlgEmail").textContent = (a.nome ? a.nome + " · " : "") + a.email;
+        $("checksAluno").innerHTML = cursos.map(c => `<label><input type="checkbox" value="${esc(c.id)}" ${(a.cursos || []).includes(c.id) ? "checked" : ""}>${esc(c.nome)}</label>`).join("");
+        $("dlgMsg").textContent = "";
+        $("dlgAcessos").showModal();
       }
-      if (sen) { await sendPasswordResetEmail(auth, sen); alert("E-mail de senha enviado para " + sen); }
+      if (alternar) {
+        const a = alunos.find(x => x.email === alternar);
+        if (a.ativo && !confirm(`Bloquear ${a.email}? A pessoa perde o acesso a todos os cursos até você desbloquear.`)) return;
+        await api.definirAtivo(alternar, !a.ativo); await carregarAlunos();
+      }
+      if (senha) { await api.reenviarSenha(senha); alert("E-mail de senha enviado para " + senha); }
     } catch (err) { alert(erroPt(err)); }
   };
+  $("dlgCancelar").onclick = () => $("dlgAcessos").close();
+  $("dlgSalvar").onclick = async () => {
+    const sel = [...$("checksAluno").querySelectorAll("input:checked")].map(i => i.value);
+    try { await api.definirCursos(dlgEmail, sel); $("dlgAcessos").close(); await carregarAlunos(); await carregarCursos(); }
+    catch (err) { $("dlgMsg").textContent = erroPt(err); $("dlgMsg").className = "msg erro"; }
+  };
 
+  // Liberar em lote
   $("formAlunos").onsubmit = async e => {
     e.preventDefault();
+    const sel = [...$("checksLiberar").querySelectorAll("input:checked")].map(i => i.value);
+    if (!sel.length) return aviso("msgAlunos", "Marque pelo menos um curso para liberar.");
     const linhas = $("listaEmails").value.split("\n").map(l => l.trim()).filter(Boolean);
-    const falhas = []; let ok = 0;
+    const falhas = []; let ok = 0, novos = 0;
     for (const [n, linha] of linhas.entries()) {
       const [emailBruto, ...resto] = linha.split(",");
       const email = chaveEmail(emailBruto), nome = resto.join(",").trim();
       aviso("msgAlunos", `Processando ${n + 1} de ${linhas.length}: ${email}`, "");
       try {
         if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("e-mail inválido");
-        // 1) libera na lista de acesso
-        await setDoc(doc(db, "alunos", email), { nome, ativo: true, criadoEm: serverTimestamp() }, { merge: true });
-        // 2) cria a conta (se ainda não existir)
-        try { await createUserWithEmailAndPassword(auth2, email, senhaAleatoria()); await signOut(auth2); }
-        catch (err) { if (err.code !== "auth/email-already-in-use") throw err; }
-        // 3) e-mail para o aluno definir a senha
-        await sendPasswordResetEmail(auth, email);
+        if (await api.liberar(email, nome, sel, $("reenviar").checked)) novos++;
         ok++;
       } catch (err) { falhas.push(`${email}: ${err.code ? erroPt(err) : err.message}`); }
     }
-    aviso("msgAlunos", `${ok} aluno(s) liberado(s).` + (falhas.length ? " Falhas: " + falhas.join(" | ") : ""), falhas.length ? "erro" : "ok");
+    aviso("msgAlunos", `${ok} aluno(s) liberado(s), ${novos} conta(s) nova(s) com e-mail de senha enviado.` + (falhas.length ? " Falhas: " + falhas.join(" | ") : ""), falhas.length ? "erro" : "ok");
     if (!falhas.length) $("listaEmails").value = "";
-    await carregarAlunos();
+    await carregarAlunos(); await carregarCursos();
   };
+
+  // ================= Entrada =================
+  if (DEMO) abrirPainel("admin@exemplo.com", () => location.reload());
+  else onAuthStateChanged(auth, async user => {
+    if (!user) { mostrar("telaSemAcesso"); return; }
+    try {
+      const adm = await getDoc(doc(db, "admins", chaveEmail(user.email)));
+      if (!adm.exists()) {
+        $("textoSemAcesso").textContent = `A conta ${user.email} não é administradora.`;
+        mostrar("telaSemAcesso"); return;
+      }
+      await abrirPainel(user.email, () => signOut(auth));
+    } catch (err) {
+      $("textoSemAcesso").textContent = erroPt(err);
+      mostrar("telaSemAcesso");
+    }
+  });
 </script>
 </body>
 </html>
