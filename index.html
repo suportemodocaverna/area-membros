@@ -8,56 +8,46 @@
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-<header>
-  <a href="./"><strong data-curso="nome"></strong></a>
-  <span class="sub" data-curso="subtitulo"></span>
-  <div class="direita" id="usuario" hidden>
-    <a href="admin.html" id="linkAdmin" hidden>Painel admin</a>
-    <span id="emailUsuario"></span>
-    <button id="sair">Sair</button>
-  </div>
-</header>
 
 <!-- Carregando -->
 <div id="telaCarregando" class="carregando">Carregando…</div>
 
 <!-- Login -->
-<div id="telaLogin" class="centro" hidden>
-  <h1>Área restrita</h1>
-  <p class="sub">Entre na caverna</p>
-  <form id="formLogin" class="caixa">
-    <label for="email">E-mail</label>
-    <input id="email" type="email" autocomplete="email" required>
-    <label for="senha">Senha</label>
-    <input id="senha" type="password" autocomplete="current-password" required>
-    <button class="btn cheio largo" type="submit">Entrar</button>
-    <p style="margin:14px 0 0"><button type="button" class="link" id="esqueci">Esqueci minha senha</button></p>
-    <div class="msg" id="msgLogin"></div>
-  </form>
-  <p class="sub" style="margin-top:14px;font-size:.88rem" id="suporte" hidden>
-    Problemas para entrar? <a id="linkSuporte" target="_blank" rel="noopener">Fale com o suporte</a>
-  </p>
-</div>
-
-<!-- Logado, mas sem acesso liberado -->
-<div id="telaBloqueado" class="centro" hidden>
-  <h1>Acesso não liberado</h1>
-  <div class="caixa">
-    <p style="margin-top:0">Sua conta <b id="emailBloqueado"></b> ainda não tem acesso às aulas, ou o acesso foi encerrado.</p>
-    <p style="margin-bottom:0">Se você já é aluno, fale com o suporte.</p>
+<div id="telaLogin" class="tela-login" hidden>
+  <div class="caixa-login">
+    <div class="logo" data-logo></div>
+    <h1 class="titulo-xl">Área restrita</h1>
+    <div class="frase">Entre na caverna</div>
+    <form id="formLogin" class="card" style="margin-top:22px">
+      <label for="email">E-mail</label>
+      <input id="email" type="email" autocomplete="email" required>
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" autocomplete="current-password" required>
+      <button class="btn primario largo" type="submit">Entrar</button>
+      <p style="margin:16px 0 0"><button type="button" class="link" id="esqueci">Esqueci minha senha</button></p>
+      <div class="msg" id="msgLogin"></div>
+    </form>
+    <p class="nota" id="suporte" hidden>
+      Problemas para entrar? <a id="linkSuporte" target="_blank" rel="noopener">Fale com o suporte</a>
+    </p>
+    <p class="nota" style="font-style:italic;text-align:center" data-curso="lema"></p>
   </div>
 </div>
 
-<!-- Aulas -->
-<div id="telaAulas" class="layout" hidden>
-  <nav id="menu"></nav>
-  <main id="conteudo"></main>
+<!-- Área logada -->
+<div id="telaApp" class="app" hidden>
+  <aside id="sidebar" class="sidebar"></aside>
+  <div class="cortina"></div>
+  <div class="principal">
+    <header id="topo" class="topo"></header>
+    <main id="conteudo" class="conteudo"></main>
+    <footer class="rodape" data-curso="lema"></footer>
+  </div>
 </div>
 
-<footer data-curso="lema"></footer>
-
 <script type="module">
-  import { auth, db, CURSO, chaveEmail, esc, embed, erroPt, preencherMarca } from "./comum.js";
+  import { auth, db, CURSO, chaveEmail, esc, embed, erroPt, preencherMarca, montarShell, marcarAtivo, icone }
+    from "./comum.js";
   import { onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut }
     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { doc, getDoc, setDoc, getDocs, collection, query, orderBy }
@@ -68,12 +58,11 @@
   if (CURSO.suporte) { $("suporte").hidden = false; $("linkSuporte").href = CURSO.suporte; }
 
   function mostrar(tela) {
-    for (const t of ["telaCarregando", "telaLogin", "telaBloqueado", "telaAulas"]) $(t).hidden = t !== tela;
+    for (const t of ["telaCarregando", "telaLogin", "telaApp"]) $(t).hidden = t !== tela;
   }
 
   // ---------- Login ----------
   const msg = (t, tipo = "erro") => { $("msgLogin").textContent = t; $("msgLogin").className = "msg " + tipo; };
-
   $("formLogin").onsubmit = async e => {
     e.preventDefault();
     msg("Entrando…", "");
@@ -88,103 +77,222 @@
       msg("Se esse e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira o spam.", "ok");
     } catch (err) { msg(erroPt(err)); }
   };
-  $("sair").onclick = () => signOut(auth);
 
   // ---------- Estado ----------
-  let aulas = [], modulos = [], vistas = new Set(), uid = null;
+  let aulas = [], modulos = [], vistas = new Set(), uid = null, nome = "", liberado = false;
+  const DEMO = location.hostname === "localhost" && location.search.includes("demo");
 
-  onAuthStateChanged(auth, async user => {
-    $("usuario").hidden = !user;
-    if (!user) { mostrar("telaLogin"); return; }
-    mostrar("telaCarregando");
-    uid = user.uid;
-    $("emailUsuario").textContent = user.email;
-
-    try {
-      const chave = chaveEmail(user.email);
-      const [adm, alu] = await Promise.all([getDoc(doc(db, "admins", chave)), getDoc(doc(db, "alunos", chave))]);
-      const ehAdmin = adm.exists();
-      $("linkAdmin").hidden = !ehAdmin;
-      if (!ehAdmin && !(alu.exists() && alu.data().ativo === true)) {
-        $("emailBloqueado").textContent = user.email;
-        mostrar("telaBloqueado");
-        return;
-      }
-
-      const [snap, prog] = await Promise.all([
-        getDocs(query(collection(db, "aulas"), orderBy("ordem"))),
-        getDoc(doc(db, "progresso", uid)),
-      ]);
-      aulas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      vistas = new Set(prog.exists() ? prog.data().vistas || [] : []);
-
-      // Agrupa aulas consecutivas do mesmo módulo
-      modulos = [];
-      for (const a of aulas) {
-        const ult = modulos[modulos.length - 1];
-        if (ult && ult.titulo === (a.modulo || "")) ult.aulas.push(a);
-        else modulos.push({ titulo: a.modulo || "", aulas: [a] });
-      }
-      mostrar("telaAulas");
-      abrir();
-    } catch (err) {
-      $("emailBloqueado").textContent = user.email;
-      mostrar("telaBloqueado");
-      console.error(err);
-    }
-  });
-
-  const salvarProgresso = () => setDoc(doc(db, "progresso", uid), { vistas: [...vistas] }).catch(console.error);
-
-  function desenharMenu(atualId) {
-    const total = aulas.length;
-    const feitas = aulas.filter(a => vistas.has(a.id)).length;
-    const pct = total ? Math.round(feitas / total * 100) : 0;
-    let html = `<div class="progresso">${feitas} de ${total} aulas vistas (${pct}%)
-      <div class="barra"><i style="width:${pct}%"></i></div></div>`;
-    for (const m of modulos) {
-      if (m.titulo) html += `<h3>${esc(m.titulo)}</h3>`;
-      for (const a of m.aulas) {
-        const cls = [a.id === atualId ? "ativa" : "", vistas.has(a.id) ? "vista" : ""].join(" ");
-        html += `<a href="#${encodeURIComponent(a.id)}" class="${cls}"><span class="check">✓</span>${esc(a.titulo)}</a>`;
-      }
-    }
-    $("menu").innerHTML = html;
+  function prepararModulos() {
+    modulos = [];
+    aulas.forEach((a, i) => {
+      a.n = i + 1;
+      const ult = modulos[modulos.length - 1];
+      if (ult && ult.titulo === (a.modulo || "")) ult.aulas.push(a);
+      else modulos.push({ titulo: a.modulo || "", aulas: [a] });
+    });
   }
 
-  function abrir() {
-    if ($("telaAulas").hidden) return;
-    const id = decodeURIComponent(location.hash.slice(1));
-    const i = Math.max(0, aulas.findIndex(a => a.id === id));
-    const aula = aulas[i];
-    if (!aula) { $("conteudo").innerHTML = `<div class="caixa">Nenhuma aula publicada ainda.</div>`; desenharMenu(); return; }
+  function entrarNoApp(email, ehAdmin) {
+    montarShell({ ativo: "inicio", ehAdmin, email, aoSair: () => (DEMO ? location.reload() : signOut(auth)) });
+    mostrar("telaApp");
+    rotear();
+  }
 
-    const ant = aulas[i - 1], prox = aulas[i + 1];
-    $("conteudo").innerHTML = `
-      <h1>${esc(aula.titulo)}</h1>
-      <div class="modulo">${aula.modulo ? esc(aula.modulo) + " · " : ""}Aula ${i + 1} de ${aulas.length}</div>
-      ${aula.video ? `<div class="video"><iframe src="${esc(embed(aula.video))}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe></div>` : ""}
-      <div class="acoes">
-        <button class="btn" id="ant" ${ant ? "" : "disabled"}>← Anterior</button>
-        <button class="btn cheio" id="marcar">${vistas.has(aula.id) ? "✓ Aula vista" : "Marcar como vista"}</button>
-        <button class="btn" id="prox" ${prox ? "" : "disabled"}>Próxima →</button>
-        ${aula.material ? `<a class="btn" href="${esc(aula.material)}" target="_blank" rel="noopener">📄 Material</a>` : ""}
-      </div>
-      ${aula.descricao ? `<div class="caixa desc">${esc(aula.descricao)}</div>` : ""}`;
+  function iniciar() {
+  if (DEMO) {
+    nome = "Brígida"; liberado = true;
+    aulas = [
+      { id: "a1", modulo: "Língua Portuguesa", titulo: "Interpretação e Compreensão de Textos", video: "https://youtu.be/dQw4w9WgXcQ", descricao: "Como ler o enunciado e achar a ideia central." },
+      { id: "a2", modulo: "Língua Portuguesa", titulo: "Crase sem medo", video: "https://youtu.be/dQw4w9WgXcQ" },
+      { id: "a3", modulo: "Língua Portuguesa", titulo: "Concordância verbal", video: "" },
+      { id: "a4", modulo: "Direito Penal", titulo: "Princípios do Direito Penal", video: "https://youtu.be/dQw4w9WgXcQ", material: "https://example.com" },
+      { id: "a5", modulo: "Direito Penal", titulo: "Crimes contra a pessoa", video: "" },
+    ];
+    vistas = new Set(["a1"]);
+    prepararModulos();
+    entrarNoApp("aluna@exemplo.com", true);
+  } else {
+    onAuthStateChanged(auth, async user => {
+      if (!user) { mostrar("telaLogin"); return; }
+      mostrar("telaCarregando");
+      uid = user.uid;
+      try {
+        const chave = chaveEmail(user.email);
+        const [adm, alu] = await Promise.all([getDoc(doc(db, "admins", chave)), getDoc(doc(db, "alunos", chave))]);
+        const ehAdmin = adm.exists();
+        liberado = ehAdmin || (alu.exists() && alu.data().ativo === true);
+        nome = (alu.exists() && alu.data().nome) || (adm.exists() && adm.data().nome) || user.email.split("@")[0];
+        if (liberado) {
+          const [snap, prog] = await Promise.all([
+            getDocs(query(collection(db, "aulas"), orderBy("ordem"))),
+            getDoc(doc(db, "progresso", uid)),
+          ]);
+          aulas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          vistas = new Set(prog.exists() ? prog.data().vistas || [] : []);
+          prepararModulos();
+        }
+        entrarNoApp(user.email, ehAdmin);
+      } catch (err) {
+        console.error(err);
+        liberado = false;
+        entrarNoApp(user.email, false);
+      }
+    });
+  }
+  }
 
-    $("marcar").onclick = () => {
-      vistas.has(aula.id) ? vistas.delete(aula.id) : vistas.add(aula.id);
-      salvarProgresso(); abrir();
-    };
-    if (ant) $("ant").onclick = () => (location.hash = encodeURIComponent(ant.id));
-    if (prox) $("prox").onclick = () => {
-      if (!vistas.has(aula.id)) { vistas.add(aula.id); salvarProgresso(); }
-      location.hash = encodeURIComponent(prox.id);
-    };
-    desenharMenu(aula.id);
+  const salvarProgresso = () => {
+    if (DEMO) return;
+    setDoc(doc(db, "progresso", uid), { vistas: [...vistas] }).catch(console.error);
+  };
+
+  // ---------- Rotas: #/  #/aulas  #/aula/ID ----------
+  function rotear() {
+    if ($("telaApp").hidden) return;
+    const partes = location.hash.replace(/^#\/?/, "").split("/");
+    const el = $("conteudo");
+    if (!liberado) { marcarAtivo("inicio", "Início"); el.innerHTML = telaBloqueado(); return; }
+    if (partes[0] === "aulas") { marcarAtivo("aulas", "Aulas"); el.innerHTML = telaAulas(); }
+    else if (partes[0] === "aula") { marcarAtivo("aulas", "Aula", "aula"); el.innerHTML = telaAula(decodeURIComponent(partes[1] || "")); ligarAula(); }
+    else { marcarAtivo("inicio", "Início"); el.innerHTML = telaInicio(); }
     window.scrollTo(0, 0);
   }
-  window.addEventListener("hashchange", abrir);
+  window.addEventListener("hashchange", rotear);
+
+  const primeiroNome = () => String(nome).trim().split(/\s+/)[0];
+  const feitas = () => aulas.filter(a => vistas.has(a.id)).length;
+  const pct = (f, t) => (t ? Math.round(f / t * 100) : 0);
+  const linkAula = a => "#/aula/" + encodeURIComponent(a.id);
+
+  function itemAula(a, atualId) {
+    const cls = ["item", vistas.has(a.id) ? "feito" : "", a.id === atualId ? "atual" : ""].join(" ");
+    return `<a class="${cls}" href="${linkAula(a)}">
+      <span class="circ">✓</span>
+      <span class="item-txt">
+        <span class="item-tit">${esc(a.titulo)}</span>
+        <span class="item-meta">${a.modulo ? `<span class="tag">${esc(a.modulo)}</span>` : ""}Aula ${a.n}${a.material ? " · com material" : ""}</span>
+      </span></a>`;
+  }
+
+  function telaBloqueado() {
+    return `<div class="pagina">
+      <h1 class="titulo-xl">Olá, ${esc(primeiroNome())}</h1>
+      <div class="frase">${esc(CURSO.lema)}</div>
+      <hr class="separador">
+      <div class="card">
+        <div class="aviso" style="margin-bottom:0">Sua conta ainda não tem acesso às aulas, ou o acesso foi encerrado.
+        Se você já é aluno, fale com o suporte.</div>
+      </div></div>`;
+  }
+
+  function telaInicio() {
+    const total = aulas.length, f = feitas();
+    const prox = aulas.find(a => !vistas.has(a.id));
+    let aviso;
+    if (!total) aviso = "As aulas ainda estão sendo publicadas. Volte em breve!";
+    else if (!f) aviso = `Bem-vindo(a) à caverna, ${esc(primeiroNome())}! Comece pela primeira aula e siga a ordem: cada uma marca o seu progresso.`;
+    else if (!prox) aviso = `Você concluiu todas as ${total} aulas. Revise o que precisar e fique de olho: novas aulas aparecem aqui.`;
+    else aviso = `Bom te ver de volta, ${esc(primeiroNome())}! Você já assistiu ${f} de ${total} aulas. A próxima missão começa daqui.`;
+
+    const iProx = prox ? aulas.indexOf(prox) : -1;
+    const seguintes = prox ? aulas.slice(iProx, iProx + 4) : [];
+
+    return `<div class="pagina">
+      <div class="cabecalho">
+        <h1 class="titulo-xl">Olá, ${esc(primeiroNome())}</h1>
+        <div class="direita"><span class="chip">${icone("aulas")} ${f} de ${total} aulas</span></div>
+      </div>
+      <div class="frase">${esc(CURSO.lema)}</div>
+      <hr class="separador">
+
+      <div class="sobretitulo">Suas aulas · ${esc(CURSO.nome)}</div>
+      <div class="cabecalho" style="margin-bottom:14px">
+        <h2 class="titulo-l">Seu próximo passo</h2>
+        <span class="pilula">${f} de ${total} feitas</span>
+        <div class="direita"><a class="link-sub" href="#/aulas">Ver todas as aulas →</a></div>
+      </div>
+      <div class="card">
+        <div class="aviso">${aviso}</div>
+        ${prox ? `
+          <div class="rotulo">Próxima aula</div>
+          <div class="prox-titulo">${esc(prox.titulo)}</div>
+          <div class="meta">${prox.modulo ? `<span class="tag">${esc(prox.modulo)}</span>` : ""}Aula ${prox.n} de ${total}</div>
+          <div class="botoes">
+            <a class="btn primario" href="${linkAula(prox)}">${f ? "Continuar" : "Começar"} a aula →</a>
+            ${prox.material ? `<a class="btn" href="${esc(prox.material)}" target="_blank" rel="noopener">Material da aula</a>` : ""}
+          </div>` : ""}
+        <div class="rotulo-sm">Progresso: ${f} de ${total}</div>
+        <div class="barra"><i style="width:${pct(f, total)}%"></i></div>
+        ${seguintes.length ? `<ul class="lista">${seguintes.map(a => itemAula(a, prox.id)).join("")}</ul>` : ""}
+      </div>
+
+      ${modulos.length ? `
+        <div class="sobretitulo mt">Módulos</div>
+        <div class="grade-mod">${modulos.map(m => {
+          const mf = m.aulas.filter(a => vistas.has(a.id)).length;
+          const alvo = m.aulas.find(a => !vistas.has(a.id)) || m.aulas[0];
+          return `<a class="mod" href="${linkAula(alvo)}">
+            <h3>${esc(m.titulo || "Aulas")}</h3>
+            <div class="meta">${mf} de ${m.aulas.length} aulas vistas</div>
+            <div class="barra"><i style="width:${pct(mf, m.aulas.length)}%"></i></div></a>`;
+        }).join("")}</div>` : ""}
+    </div>`;
+  }
+
+  function telaAulas() {
+    const prox = aulas.find(a => !vistas.has(a.id));
+    return `<div class="pagina">
+      <div class="sobretitulo">Conteúdo</div>
+      <div class="cabecalho"><h1 class="titulo-xl">Aulas</h1>
+        <div class="direita"><span class="chip">${feitas()} de ${aulas.length} vistas</span></div></div>
+      <hr class="separador">
+      ${modulos.length ? modulos.map(m => `
+        <div class="card">
+          <h2 class="titulo-m">${esc(m.titulo || "Aulas")}</h2>
+          <ul class="lista">${m.aulas.map(a => itemAula(a, prox?.id)).join("")}</ul>
+        </div>`).join("") : `<div class="card">Nenhuma aula publicada ainda.</div>`}
+    </div>`;
+  }
+
+  let aulaAtual = null;
+  function telaAula(id) {
+    const i = aulas.findIndex(a => a.id === id);
+    aulaAtual = aulas[i];
+    if (!aulaAtual) return `<div class="pagina"><div class="card">Aula não encontrada. <a class="link-sub" href="#/aulas">Ver todas as aulas</a></div></div>`;
+    const a = aulaAtual, ant = aulas[i - 1], prox = aulas[i + 1];
+    const mod = modulos.find(m => m.aulas.includes(a));
+    return `<div class="pagina">
+      <div class="sobretitulo">${a.modulo ? esc(a.modulo) + " · " : ""}Aula ${a.n} de ${aulas.length}</div>
+      <h1 class="titulo-l">${esc(a.titulo)}</h1>
+      ${a.video ? `<div class="video"><iframe src="${esc(embed(a.video))}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe></div>` : ""}
+      <div class="botoes">
+        <button class="btn" id="ant" ${ant ? "" : "disabled"}>← Anterior</button>
+        <button class="btn${vistas.has(a.id) ? "" : " primario"}" id="marcar">${vistas.has(a.id) ? "✓ Aula vista" : "Marcar como vista"}</button>
+        <button class="btn" id="prox" ${prox ? "" : "disabled"}>Próxima →</button>
+        ${a.material ? `<a class="btn" href="${esc(a.material)}" target="_blank" rel="noopener">Material da aula</a>` : ""}
+      </div>
+      ${a.descricao ? `<div class="card desc">${esc(a.descricao)}</div>` : ""}
+      ${mod && mod.aulas.length > 1 ? `
+        <div class="sobretitulo mt">Neste módulo</div>
+        <div class="card"><ul class="lista" style="margin:0">${mod.aulas.map(x => itemAula(x, a.id)).join("")}</ul></div>` : ""}
+    </div>`;
+  }
+
+  function ligarAula() {
+    const a = aulaAtual; if (!a) return;
+    const i = aulas.indexOf(a), ant = aulas[i - 1], prox = aulas[i + 1];
+    $("marcar").onclick = () => {
+      vistas.has(a.id) ? vistas.delete(a.id) : vistas.add(a.id);
+      salvarProgresso(); rotear();
+    };
+    if (ant) $("ant").onclick = () => (location.hash = linkAula(ant));
+    if (prox) $("prox").onclick = () => {
+      if (!vistas.has(a.id)) { vistas.add(a.id); salvarProgresso(); }
+      location.hash = linkAula(prox);
+    };
+  }
+
+  iniciar();
 </script>
 </body>
 </html>
