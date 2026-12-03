@@ -7,19 +7,30 @@ service cloud.firestore {
     function ehAdmin() {
       return logado() && exists(/databases/$(database)/documents/admins/$(meuEmail()));
     }
-    function ehAluno() {
+    function meuCadastro() {
+      return get(/databases/$(database)/documents/alunos/$(meuEmail())).data;
+    }
+    // Aluno ativo que adquiriu o curso c
+    function temCurso(c) {
       return logado()
         && exists(/databases/$(database)/documents/alunos/$(meuEmail()))
-        && get(/databases/$(database)/documents/alunos/$(meuEmail())).data.ativo == true;
+        && meuCadastro().ativo == true
+        && c in meuCadastro().get('cursos', []);
     }
 
-    // Aulas: só alunos liberados (e admins) leem; só admins editam
-    match /aulas/{id} {
-      allow read: if ehAluno() || ehAdmin();
+    // Cursos: qualquer pessoa logada vê o nome; só admins editam
+    match /cursos/{c} {
+      allow read: if logado();
       allow write: if ehAdmin();
+
+      // Aulas de cada curso: só quem adquiriu o curso (e admins)
+      match /aulas/{a} {
+        allow read: if ehAdmin() || temCurso(c);
+        allow write: if ehAdmin();
+      }
     }
 
-    // Lista de acesso: cada um lê só o próprio registro; admins leem e editam tudo
+    // Cadastro do aluno (cursos liberados): cada um lê o próprio; admins leem e editam tudo
     match /alunos/{email} {
       allow read: if ehAdmin() || (logado() && email == meuEmail());
       allow write: if ehAdmin();
