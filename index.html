@@ -50,7 +50,7 @@
     from "./comum.js";
   import { onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut }
     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import { doc, getDoc, setDoc, getDocs, collection, query, orderBy }
+  import { doc, getDoc, setDoc, getDocs, collection }
     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   preencherMarca();
@@ -79,39 +79,47 @@
   };
 
   // ---------- Estado ----------
-  let aulas = [], modulos = [], vistas = new Set(), uid = null, nome = "", liberado = false;
+  // cursos: só os que o aluno adquiriu (admin vê todos). Cada um: { id, nome, descricao, aulas: [], modulos: [] }
+  let cursos = [], vistas = new Set(), uid = null, nome = "", liberado = false;
   const DEMO = location.hostname === "localhost" && location.search.includes("demo");
+  const porOrdem = (a, b) => (Number(a.ordem) || 0) - (Number(b.ordem) || 0) || String(a.nome || a.titulo).localeCompare(String(b.nome || b.titulo));
 
-  function prepararModulos() {
-    modulos = [];
-    aulas.forEach((a, i) => {
-      a.n = i + 1;
-      const ult = modulos[modulos.length - 1];
+  function prepararCurso(c) {
+    c.aulas.sort(porOrdem);
+    c.modulos = [];
+    c.aulas.forEach((a, i) => {
+      a.n = i + 1; a.curso = c;
+      const ult = c.modulos[c.modulos.length - 1];
       if (ult && ult.titulo === (a.modulo || "")) ult.aulas.push(a);
-      else modulos.push({ titulo: a.modulo || "", aulas: [a] });
+      else c.modulos.push({ titulo: a.modulo || "", aulas: [a] });
     });
   }
 
   function entrarNoApp(email, ehAdmin) {
-    montarShell({ ativo: "inicio", ehAdmin, email, aoSair: () => (DEMO ? location.reload() : signOut(auth)) });
+    montarShell({ ativo: "inicio", ehAdmin, email, cursos, aoSair: () => (DEMO ? location.reload() : signOut(auth)) });
     mostrar("telaApp");
     rotear();
   }
 
   function iniciar() {
-  if (DEMO) {
-    nome = "Brígida"; liberado = true;
-    aulas = [
-      { id: "a1", modulo: "Língua Portuguesa", titulo: "Interpretação e Compreensão de Textos", video: "https://youtu.be/dQw4w9WgXcQ", descricao: "Como ler o enunciado e achar a ideia central." },
-      { id: "a2", modulo: "Língua Portuguesa", titulo: "Crase sem medo", video: "https://youtu.be/dQw4w9WgXcQ" },
-      { id: "a3", modulo: "Língua Portuguesa", titulo: "Concordância verbal", video: "" },
-      { id: "a4", modulo: "Direito Penal", titulo: "Princípios do Direito Penal", video: "https://youtu.be/dQw4w9WgXcQ", material: "https://example.com" },
-      { id: "a5", modulo: "Direito Penal", titulo: "Crimes contra a pessoa", video: "" },
-    ];
-    vistas = new Set(["a1"]);
-    prepararModulos();
-    entrarNoApp("aluna@exemplo.com", true);
-  } else {
+    if (DEMO) {
+      nome = "Brígida"; liberado = true;
+      cursos = [
+        { id: "pcpe", nome: "PCPE · Agente", descricao: "Curso completo para Agente da Polícia Civil de Pernambuco.", aulas: [
+          { id: "a1", modulo: "Língua Portuguesa", titulo: "Interpretação e Compreensão de Textos", ordem: 10, video: "https://youtu.be/dQw4w9WgXcQ", descricao: "Como ler o enunciado e achar a ideia central." },
+          { id: "a2", modulo: "Língua Portuguesa", titulo: "Crase sem medo", ordem: 20, video: "https://youtu.be/dQw4w9WgXcQ" },
+          { id: "a3", modulo: "Direito Penal", titulo: "Princípios do Direito Penal", ordem: 30, video: "", material: "https://example.com" },
+        ] },
+        { id: "ppe", nome: "PPPE · Polícia Penal", descricao: "Preparação para a Polícia Penal de Pernambuco.", aulas: [
+          { id: "b1", modulo: "Legislação", titulo: "Lei de Execução Penal", ordem: 10, video: "https://youtu.be/dQw4w9WgXcQ" },
+          { id: "b2", modulo: "Legislação", titulo: "Estatuto do servidor", ordem: 20, video: "" },
+        ] },
+      ];
+      cursos.forEach(prepararCurso);
+      vistas = new Set(["a1"]);
+      entrarNoApp("aluna@exemplo.com", false);
+      return;
+    }
     onAuthStateChanged(auth, async user => {
       if (!user) { mostrar("telaLogin"); return; }
       mostrar("telaCarregando");
@@ -120,25 +128,29 @@
         const chave = chaveEmail(user.email);
         const [adm, alu] = await Promise.all([getDoc(doc(db, "admins", chave)), getDoc(doc(db, "alunos", chave))]);
         const ehAdmin = adm.exists();
-        liberado = ehAdmin || (alu.exists() && alu.data().ativo === true);
-        nome = (alu.exists() && alu.data().nome) || (adm.exists() && adm.data().nome) || user.email.split("@")[0];
+        const cadastro = alu.exists() ? alu.data() : {};
+        liberado = ehAdmin || cadastro.ativo === true;
+        nome = cadastro.nome || (adm.exists() && adm.data().nome) || user.email.split("@")[0];
+        cursos = [];
         if (liberado) {
-          const [snap, prog] = await Promise.all([
-            getDocs(query(collection(db, "aulas"), orderBy("ordem"))),
-            getDoc(doc(db, "progresso", uid)),
-          ]);
-          aulas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          const meus = new Set(cadastro.cursos || []);
+          const [snapCursos, prog] = await Promise.all([getDocs(collection(db, "cursos")), getDoc(doc(db, "progresso", uid))]);
+          cursos = snapCursos.docs.map(d => ({ id: d.id, ...d.data() }))
+            .filter(c => ehAdmin || meus.has(c.id)).sort(porOrdem);
+          await Promise.all(cursos.map(async c => {
+            const s = await getDocs(collection(db, "cursos", c.id, "aulas"));
+            c.aulas = s.docs.map(d => ({ id: d.id, ...d.data() }));
+            prepararCurso(c);
+          }));
           vistas = new Set(prog.exists() ? prog.data().vistas || [] : []);
-          prepararModulos();
         }
         entrarNoApp(user.email, ehAdmin);
       } catch (err) {
         console.error(err);
-        liberado = false;
+        liberado = false; cursos = [];
         entrarNoApp(user.email, false);
       }
     });
-  }
   }
 
   const salvarProgresso = () => {
@@ -146,123 +158,131 @@
     setDoc(doc(db, "progresso", uid), { vistas: [...vistas] }).catch(console.error);
   };
 
-  // ---------- Rotas: #/  #/aulas  #/aula/ID ----------
+  // ---------- Rotas: #/   #/curso/C   #/aula/C/A ----------
+  const acharCurso = id => cursos.find(c => c.id === id);
   function rotear() {
     if ($("telaApp").hidden) return;
-    const partes = location.hash.replace(/^#\/?/, "").split("/");
+    const p = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
     const el = $("conteudo");
-    if (!liberado) { marcarAtivo("inicio", "Início"); el.innerHTML = telaBloqueado(); return; }
-    if (partes[0] === "aulas") { marcarAtivo("aulas", "Aulas"); el.innerHTML = telaAulas(); }
-    else if (partes[0] === "aula") { marcarAtivo("aulas", "Aula", "aula"); el.innerHTML = telaAula(decodeURIComponent(partes[1] || "")); ligarAula(); }
-    else { marcarAtivo("inicio", "Início"); el.innerHTML = telaInicio(); }
+    const c = acharCurso(p[1]);
+    if (!liberado) { marcarAtivo("inicio", "Início"); el.innerHTML = telaAviso("Sua conta ainda não tem acesso às aulas, ou o acesso foi encerrado. Se você já é aluno, fale com o suporte."); }
+    else if (p[0] === "curso" && c) { marcarAtivo("curso-" + c.id, c.nome, "aula"); el.innerHTML = telaCurso(c); }
+    else if (p[0] === "aula" && c) { marcarAtivo("curso-" + c.id, c.nome, "aula"); el.innerHTML = telaAula(c, p[2]); ligarAula(); }
+    else { marcarAtivo("inicio", "Início"); el.innerHTML = cursos.length ? telaInicio() : telaAviso("Você ainda não tem cursos liberados. Assim que sua compra for confirmada, eles aparecem aqui."); }
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", rotear);
 
   const primeiroNome = () => String(nome).trim().split(/\s+/)[0];
-  const feitas = () => aulas.filter(a => vistas.has(a.id)).length;
+  const feitas = c => c.aulas.filter(a => vistas.has(a.id)).length;
   const pct = (f, t) => (t ? Math.round(f / t * 100) : 0);
-  const linkAula = a => "#/aula/" + encodeURIComponent(a.id);
+  const linkCurso = c => "#/curso/" + encodeURIComponent(c.id);
+  const linkAula = a => "#/aula/" + encodeURIComponent(a.curso.id) + "/" + encodeURIComponent(a.id);
+  const proxima = c => c.aulas.find(a => !vistas.has(a.id));
 
-  function itemAula(a, atualId) {
+  function itemAula(a, atualId, mostrarCurso) {
     const cls = ["item", vistas.has(a.id) ? "feito" : "", a.id === atualId ? "atual" : ""].join(" ");
     return `<a class="${cls}" href="${linkAula(a)}">
       <span class="circ">✓</span>
       <span class="item-txt">
         <span class="item-tit">${esc(a.titulo)}</span>
-        <span class="item-meta">${a.modulo ? `<span class="tag">${esc(a.modulo)}</span>` : ""}Aula ${a.n}${a.material ? " · com material" : ""}</span>
+        <span class="item-meta">${mostrarCurso ? `<span class="tag">${esc(a.curso.nome)}</span>` : ""}${a.modulo ? esc(a.modulo) + " · " : ""}Aula ${a.n}${a.material ? " · com material" : ""}</span>
       </span></a>`;
   }
 
-  function telaBloqueado() {
-    return `<div class="pagina">
-      <h1 class="titulo-xl">Olá, ${esc(primeiroNome())}</h1>
-      <div class="frase">${esc(CURSO.lema)}</div>
-      <hr class="separador">
-      <div class="card">
-        <div class="aviso" style="margin-bottom:0">Sua conta ainda não tem acesso às aulas, ou o acesso foi encerrado.
-        Se você já é aluno, fale com o suporte.</div>
-      </div></div>`;
+  function cabecalhoOla(extra = "") {
+    return `<div class="cabecalho"><h1 class="titulo-xl">Olá, ${esc(primeiroNome())}</h1>${extra}</div>
+      <div class="frase">${esc(CURSO.lema)}</div><hr class="separador">`;
+  }
+
+  function telaAviso(texto) {
+    return `<div class="pagina">${cabecalhoOla()}<div class="card"><div class="aviso" style="margin-bottom:0">${esc(texto)}</div></div></div>`;
   }
 
   function telaInicio() {
-    const total = aulas.length, f = feitas();
-    const prox = aulas.find(a => !vistas.has(a.id));
+    const total = cursos.reduce((s, c) => s + c.aulas.length, 0);
+    const f = cursos.reduce((s, c) => s + feitas(c), 0);
+    // Continua no primeiro curso que ainda tem aula pendente
+    const cAtual = cursos.find(c => proxima(c)) || cursos[0];
+    const prox = proxima(cAtual);
+    const cf = feitas(cAtual), ct = cAtual.aulas.length;
     let aviso;
-    if (!total) aviso = "As aulas ainda estão sendo publicadas. Volte em breve!";
+    if (!ct) aviso = `As aulas de ${esc(cAtual.nome)} ainda estão sendo publicadas. Volte em breve!`;
+    else if (!prox) aviso = `Você concluiu todas as aulas dos seus cursos. Revise o que precisar e fique de olho: novas aulas aparecem aqui.`;
     else if (!f) aviso = `Bem-vindo(a) à caverna, ${esc(primeiroNome())}! Comece pela primeira aula e siga a ordem: cada uma marca o seu progresso.`;
-    else if (!prox) aviso = `Você concluiu todas as ${total} aulas. Revise o que precisar e fique de olho: novas aulas aparecem aqui.`;
-    else aviso = `Bom te ver de volta, ${esc(primeiroNome())}! Você já assistiu ${f} de ${total} aulas. A próxima missão começa daqui.`;
-
-    const iProx = prox ? aulas.indexOf(prox) : -1;
-    const seguintes = prox ? aulas.slice(iProx, iProx + 4) : [];
+    else aviso = `Bom te ver de volta, ${esc(primeiroNome())}! Em ${esc(cAtual.nome)} você já assistiu ${cf} de ${ct} aulas. A próxima missão começa daqui.`;
+    const i = prox ? cAtual.aulas.indexOf(prox) : -1;
+    const seguintes = prox ? cAtual.aulas.slice(i, i + 3) : [];
 
     return `<div class="pagina">
-      <div class="cabecalho">
-        <h1 class="titulo-xl">Olá, ${esc(primeiroNome())}</h1>
-        <div class="direita"><span class="chip">${icone("aulas")} ${f} de ${total} aulas</span></div>
-      </div>
-      <div class="frase">${esc(CURSO.lema)}</div>
-      <hr class="separador">
+      ${cabecalhoOla(`<div class="direita"><span class="chip">${icone("aulas")} ${f} de ${total} aulas</span></div>`)}
 
-      <div class="sobretitulo">Suas aulas · ${esc(CURSO.nome)}</div>
+      <div class="sobretitulo">Continue de onde parou · ${esc(cAtual.nome)}</div>
       <div class="cabecalho" style="margin-bottom:14px">
         <h2 class="titulo-l">Seu próximo passo</h2>
-        <span class="pilula">${f} de ${total} feitas</span>
-        <div class="direita"><a class="link-sub" href="#/aulas">Ver todas as aulas →</a></div>
+        <span class="pilula">${cf} de ${ct} feitas</span>
+        <div class="direita"><a class="link-sub" href="${linkCurso(cAtual)}">Ver curso completo →</a></div>
       </div>
       <div class="card">
         <div class="aviso">${aviso}</div>
         ${prox ? `
           <div class="rotulo">Próxima aula</div>
           <div class="prox-titulo">${esc(prox.titulo)}</div>
-          <div class="meta">${prox.modulo ? `<span class="tag">${esc(prox.modulo)}</span>` : ""}Aula ${prox.n} de ${total}</div>
+          <div class="meta"><span class="tag">${esc(cAtual.nome)}</span>${prox.modulo ? esc(prox.modulo) + " · " : ""}Aula ${prox.n} de ${ct}</div>
           <div class="botoes">
-            <a class="btn primario" href="${linkAula(prox)}">${f ? "Continuar" : "Começar"} a aula →</a>
+            <a class="btn primario" href="${linkAula(prox)}">${cf ? "Continuar" : "Começar"} a aula →</a>
             ${prox.material ? `<a class="btn" href="${esc(prox.material)}" target="_blank" rel="noopener">Material da aula</a>` : ""}
           </div>` : ""}
-        <div class="rotulo-sm">Progresso: ${f} de ${total}</div>
-        <div class="barra"><i style="width:${pct(f, total)}%"></i></div>
+        <div class="rotulo-sm">Progresso no curso: ${cf} de ${ct}</div>
+        <div class="barra"><i style="width:${pct(cf, ct)}%"></i></div>
         ${seguintes.length ? `<ul class="lista">${seguintes.map(a => itemAula(a, prox.id)).join("")}</ul>` : ""}
       </div>
 
-      ${modulos.length ? `
-        <div class="sobretitulo mt">Módulos</div>
-        <div class="grade-mod">${modulos.map(m => {
-          const mf = m.aulas.filter(a => vistas.has(a.id)).length;
-          const alvo = m.aulas.find(a => !vistas.has(a.id)) || m.aulas[0];
-          return `<a class="mod" href="${linkAula(alvo)}">
-            <h3>${esc(m.titulo || "Aulas")}</h3>
-            <div class="meta">${mf} de ${m.aulas.length} aulas vistas</div>
-            <div class="barra"><i style="width:${pct(mf, m.aulas.length)}%"></i></div></a>`;
-        }).join("")}</div>` : ""}
+      <div class="sobretitulo mt">Meus cursos · ${cursos.length}</div>
+      <div class="grade-mod">${cursos.map(c => {
+        const mf = feitas(c);
+        return `<a class="mod curso-card" href="${linkCurso(c)}">
+          <h3>${esc(c.nome)}</h3>
+          ${c.descricao ? `<div class="desc-curta">${esc(c.descricao)}</div>` : ""}
+          <div class="meta">${mf} de ${c.aulas.length} aulas vistas</div>
+          <div class="barra"><i style="width:${pct(mf, c.aulas.length)}%"></i></div>
+          <span class="acao">${!c.aulas.length ? "Em breve" : mf === c.aulas.length ? "Revisar curso →" : mf ? "Continuar →" : "Começar →"}</span></a>`;
+      }).join("")}</div>
     </div>`;
   }
 
-  function telaAulas() {
-    const prox = aulas.find(a => !vistas.has(a.id));
+  function telaCurso(c) {
+    const f = feitas(c), prox = proxima(c);
     return `<div class="pagina">
-      <div class="sobretitulo">Conteúdo</div>
-      <div class="cabecalho"><h1 class="titulo-xl">Aulas</h1>
-        <div class="direita"><span class="chip">${feitas()} de ${aulas.length} vistas</span></div></div>
+      <div class="sobretitulo">Curso</div>
+      <div class="cabecalho"><h1 class="titulo-xl">${esc(c.nome)}</h1>
+        <div class="direita"><span class="chip">${f} de ${c.aulas.length} vistas</span></div></div>
+      ${c.descricao ? `<div class="frase" style="font-style:normal">${esc(c.descricao)}</div>` : ""}
       <hr class="separador">
-      ${modulos.length ? modulos.map(m => `
+      ${c.aulas.length ? `
         <div class="card">
-          <h2 class="titulo-m">${esc(m.titulo || "Aulas")}</h2>
-          <ul class="lista">${m.aulas.map(a => itemAula(a, prox?.id)).join("")}</ul>
-        </div>`).join("") : `<div class="card">Nenhuma aula publicada ainda.</div>`}
+          <div class="rotulo-sm">Progresso: ${f} de ${c.aulas.length}</div>
+          <div class="barra"><i style="width:${pct(f, c.aulas.length)}%"></i></div>
+          ${prox ? `<div class="botoes" style="margin-bottom:0"><a class="btn primario" href="${linkAula(prox)}">${f ? "Continuar" : "Começar"}: ${esc(prox.titulo)} →</a></div>` : ""}
+        </div>
+        ${c.modulos.map(m => `
+          <div class="card">
+            <h2 class="titulo-m">${esc(m.titulo || "Aulas")}</h2>
+            <ul class="lista">${m.aulas.map(a => itemAula(a, prox?.id)).join("")}</ul>
+          </div>`).join("")}`
+        : `<div class="card">As aulas deste curso ainda estão sendo publicadas.</div>`}
     </div>`;
   }
 
   let aulaAtual = null;
-  function telaAula(id) {
-    const i = aulas.findIndex(a => a.id === id);
-    aulaAtual = aulas[i];
-    if (!aulaAtual) return `<div class="pagina"><div class="card">Aula não encontrada. <a class="link-sub" href="#/aulas">Ver todas as aulas</a></div></div>`;
-    const a = aulaAtual, ant = aulas[i - 1], prox = aulas[i + 1];
-    const mod = modulos.find(m => m.aulas.includes(a));
+  function telaAula(c, id) {
+    const i = c.aulas.findIndex(a => a.id === id);
+    aulaAtual = c.aulas[i];
+    if (!aulaAtual) return `<div class="pagina"><div class="card">Aula não encontrada. <a class="link-sub" href="${linkCurso(c)}">Voltar ao curso</a></div></div>`;
+    const a = aulaAtual, ant = c.aulas[i - 1], prox = c.aulas[i + 1];
+    const mod = c.modulos.find(m => m.aulas.includes(a));
     return `<div class="pagina">
-      <div class="sobretitulo">${a.modulo ? esc(a.modulo) + " · " : ""}Aula ${a.n} de ${aulas.length}</div>
+      <div class="sobretitulo"><a href="${linkCurso(c)}" style="text-decoration:none">${esc(c.nome)}</a>${a.modulo ? " · " + esc(a.modulo) : ""} · Aula ${a.n} de ${c.aulas.length}</div>
       <h1 class="titulo-l">${esc(a.titulo)}</h1>
       ${a.video ? `<div class="video"><iframe src="${esc(embed(a.video))}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe></div>` : ""}
       <div class="botoes">
@@ -280,7 +300,7 @@
 
   function ligarAula() {
     const a = aulaAtual; if (!a) return;
-    const i = aulas.indexOf(a), ant = aulas[i - 1], prox = aulas[i + 1];
+    const lista = a.curso.aulas, i = lista.indexOf(a), ant = lista[i - 1], prox = lista[i + 1];
     $("marcar").onclick = () => {
       vistas.has(a.id) ? vistas.delete(a.id) : vistas.add(a.id);
       salvarProgresso(); rotear();
