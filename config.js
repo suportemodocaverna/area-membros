@@ -17,6 +17,10 @@ export const FIREBASE = {
 
 export const CURSO = {
   nome: "Modo Caverna Concursos",
+  // Texto do logo no menu lateral
+  marca: "Modo Caverna",
+  // Imagem do logo (ex.: "logo.png" enviado para o repositório). Vazio = ícone simples.
+  logo: "",
   subtitulo: "Área de membros",
   lema: "É tempo ruim o tempo todo",
   // Link de suporte mostrado na tela de login (ou deixe "")
