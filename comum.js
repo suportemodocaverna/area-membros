@@ -43,4 +43,63 @@ export function erroPt(e) {
 export function preencherMarca() {
   document.title = CURSO.nome + " · " + CURSO.subtitulo;
   document.querySelectorAll("[data-curso]").forEach(el => (el.textContent = CURSO[el.dataset.curso] || ""));
+  document.querySelectorAll("[data-logo]").forEach(el => (el.innerHTML = logoHtml()));
+}
+
+// ---------- Ícones (traço) ----------
+const ICONES = {
+  inicio: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 16 2 2 4-4"/>',
+  aulas: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/><path d="m10 7 5 3-5 3z"/>',
+  aula: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  admin: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+  alunos: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  sair: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  usuario: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+};
+export const icone = (nome, cls = "ic") =>
+  `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nome] || ""}</svg>`;
+
+export function logoHtml() {
+  const img = CURSO.logo ? `<img src="${esc(CURSO.logo)}" alt="">` : `<span class="selo">▲</span>`;
+  return `${img}<span>${esc(CURSO.marca || CURSO.nome)}</span>`;
+}
+
+// ---------- Estrutura: menu lateral + barra do topo ----------
+// itens: [{ secao }, { id, rotulo, icone, href }]
+export function montarShell({ ativo, ehAdmin, email, aoSair }) {
+  const itens = [
+    { secao: "Estudo" },
+    { id: "inicio", rotulo: "Início", icone: "inicio", href: "./#/" },
+    { id: "aulas", rotulo: "Aulas", icone: "aulas", href: "./#/aulas" },
+  ];
+  if (ehAdmin) itens.push(
+    { secao: "Gestão" },
+    { id: "admin-aulas", rotulo: "Gerenciar aulas", icone: "admin", href: "admin.html#aulas" },
+    { id: "admin-alunos", rotulo: "Alunos", icone: "alunos", href: "admin.html#alunos" },
+  );
+  const sb = document.getElementById("sidebar");
+  sb.innerHTML =
+    `<a class="logo" href="./#/">${logoHtml()}</a>` +
+    itens.map(i => i.secao
+      ? `<div class="menu-sec">${esc(i.secao)}</div>`
+      : `<a class="menu-item${i.id === ativo ? " ativo" : ""}" data-id="${i.id}" href="${i.href}">${icone(i.icone)}${esc(i.rotulo)}</a>`).join("") +
+    `<div class="menu-rodape"><button class="menu-item" id="btnSair">${icone("sair")}Sair</button></div>`;
+  document.getElementById("btnSair").onclick = aoSair;
+
+  const topo = document.getElementById("topo");
+  topo.innerHTML =
+    `<button class="btn-menu" id="btnMenu" aria-label="Abrir menu">${icone("menu")}</button>
+     <div class="migalha" id="migalha"></div>
+     <div class="topo-dir"><span class="chip-usuario">${icone("usuario")}<b>${esc(email)}</b></span></div>`;
+  const app = document.querySelector(".app");
+  document.getElementById("btnMenu").onclick = () => app.classList.toggle("menu-aberto");
+  document.querySelector(".cortina").onclick = () => app.classList.remove("menu-aberto");
+  sb.addEventListener("click", e => { if (e.target.closest("a")) app.classList.remove("menu-aberto"); });
+}
+
+export function marcarAtivo(id, rotulo, nomeIcone) {
+  document.querySelectorAll("#sidebar .menu-item[data-id]").forEach(a => a.classList.toggle("ativo", a.dataset.id === id));
+  const m = document.getElementById("migalha");
+  if (m) m.innerHTML = icone(nomeIcone || id) + esc(rotulo);
 }
