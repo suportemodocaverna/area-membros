@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Painel admin</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <a href="./"><strong data-curso="nome"></strong></a>
+  <span class="sub">Painel admin</span>
+  <div class="direita" id="usuario" hidden>
+    <a href="./">Ver aulas</a>
+    <span id="emailUsuario"></span>
+    <button id="sair">Sair</button>
+  </div>
+</header>
+
+<div id="telaCarregando" class="carregando">Carregando…</div>
+
+<div id="telaSemAcesso" class="centro" hidden>
+  <h1>Painel admin</h1>
+  <div class="caixa">
+    <p style="margin-top:0" id="textoSemAcesso">Entre pela página de aulas com uma conta de administrador.</p>
+    <a class="btn cheio" href="./">Ir para o login</a>
+  </div>
+</div>
+
+<div id="telaAdmin" class="admin" hidden>
+
+  <!-- ===== AULAS ===== -->
+  <section class="caixa">
+    <h2 id="tituloFormAula">Nova aula</h2>
+    <form id="formAula" class="grade">
+      <div><label>Módulo</label><input id="aModulo" list="listaModulos" placeholder="Ex.: Módulo 1 · Português"><datalist id="listaModulos"></datalist></div>
+      <div><label>Ordem (menor aparece primeiro)</label><input id="aOrdem" type="number" step="any" required></div>
+      <div class="todo"><label>Título da aula</label><input id="aTitulo" required></div>
+      <div class="todo"><label>Link do vídeo (YouTube, Vimeo, Google Drive ou embed do Panda)</label><input id="aVideo" type="url" placeholder="https://"></div>
+      <div class="todo"><label>Link do material em PDF (opcional)</label><input id="aMaterial" type="url" placeholder="https://"></div>
+      <div class="todo"><label>Descrição (opcional)</label><textarea id="aDescricao" rows="3"></textarea></div>
+      <div class="todo" style="display:flex;gap:10px;margin-top:14px">
+        <button class="btn cheio" type="submit">Salvar aula</button>
+        <button class="btn" type="button" id="cancelarAula" hidden>Cancelar edição</button>
+      </div>
+      <div class="todo msg" id="msgAula"></div>
+    </form>
+  </section>
+
+  <section class="caixa">
+    <h2>Aulas publicadas (<span id="qtdAulas">0</span>)</h2>
+    <table>
+      <thead><tr><th>Ordem</th><th>Módulo</th><th>Título</th><th></th></tr></thead>
+      <tbody id="tabelaAulas"></tbody>
+    </table>
+  </section>
+
+  <!-- ===== ALUNOS ===== -->
+  <section class="caixa">
+    <h2>Liberar acesso de alunos</h2>
+    <p style="margin-top:0;color:var(--suave);font-size:.9rem">
+      Coloque um e-mail por linha. Cada aluno recebe um e-mail com o link para criar a própria senha.
+      Opcional: depois do e-mail, uma vírgula e o nome (ex.: <code>maria@gmail.com, Maria Souza</code>).
+    </p>
+    <form id="formAlunos">
+      <textarea id="listaEmails" rows="4" placeholder="aluno1@gmail.com&#10;aluno2@hotmail.com, João Silva" required></textarea>
+      <button class="btn cheio" type="submit" style="margin-top:12px">Liberar acesso e enviar e-mails</button>
+      <div class="msg" id="msgAlunos"></div>
+    </form>
+  </section>
+
+  <section class="caixa">
+    <h2>Alunos (<span id="qtdAlunos">0</span>)</h2>
+    <input id="buscaAluno" placeholder="Buscar por e-mail ou nome" style="margin-bottom:10px">
+    <table>
+      <thead><tr><th>E-mail</th><th>Nome</th><th>Acesso</th><th></th></tr></thead>
+      <tbody id="tabelaAlunos"></tbody>
+    </table>
+  </section>
+</div>
+
+<footer data-curso="lema"></footer>
+
+<script type="module">
+  import { auth, db, FIREBASE, chaveEmail, esc, erroPt, preencherMarca } from "./comum.js";
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAuth, onAuthStateChanged, signOut, sendPasswordResetEmail, createUserWithEmailAndPassword }
+    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, getDocs, collection, query, orderBy, serverTimestamp }
+    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  preencherMarca();
+  const $ = id => document.getElementById(id);
+  const mostrar = tela => ["telaCarregando", "telaSemAcesso", "telaAdmin"].forEach(t => ($(t).hidden = t !== tela));
+  const aviso = (el, t, tipo = "erro") => { $(el).textContent = t; $(el).className = ($(el).className.includes("todo") ? "todo " : "") + "msg " + tipo; };
+  $("sair").onclick = () => signOut(auth);
+
+  // App secundário: cria contas de alunos sem deslogar o admin
+  const auth2 = getAuth(initializeApp(FIREBASE, "criador-de-contas"));
+  function senhaAleatoria() {
+    const b = new Uint8Array(24); crypto.getRandomValues(b);
+    return btoa(String.fromCharCode(...b));
+  }
+
+  onAuthStateChanged(auth, async user => {
+    $("usuario").hidden = !user;
+    if (!user) { mostrar("telaSemAcesso"); return; }
+    $("emailUsuario").textContent = user.email;
+    try {
+      const adm = await getDoc(doc(db, "admins", chaveEmail(user.email)));
+      if (!adm.exists()) {
+        $("textoSemAcesso").textContent = `A conta ${user.email} não é administradora.`;
+        mostrar("telaSemAcesso"); return;
+      }
+      mostrar("telaAdmin");
+      await Promise.all([carregarAulas(), carregarAlunos()]);
+    } catch (err) {
+      $("textoSemAcesso").textContent = erroPt(err);
+      mostrar("telaSemAcesso");
+    }
+  });
+
+  // ================= AULAS =================
+  let aulas = [], editando = null;
+
+  async function carregarAulas() {
+    const snap = await getDocs(query(collection(db, "aulas"), orderBy("ordem")));
+    aulas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    $("qtdAulas").textContent = aulas.length;
+    $("tabelaAulas").innerHTML = aulas.map(a => `
+      <tr><td>${esc(a.ordem)}</td><td>${esc(a.modulo)}</td><td>${esc(a.titulo)}</td>
+      <td class="acoes-td">
+        <button class="btn peq" data-editar="${esc(a.id)}">Editar</button>
+        <button class="btn peq" data-apagar="${esc(a.id)}">Apagar</button>
+      </td></tr>`).join("") || `<tr><td colspan="4" style="color:var(--suave)">Nenhuma aula ainda.</td></tr>`;
+    $("listaModulos").innerHTML = [...new Set(aulas.map(a => a.modulo).filter(Boolean))].map(m => `<option value="${esc(m)}">`).join("");
+    if (!editando) limparFormAula();
+  }
+
+  function limparFormAula() {
+    editando = null;
+    $("formAula").reset();
+    $("aModulo").value = aulas.length ? aulas[aulas.length - 1].modulo || "" : "";
+    $("aOrdem").value = aulas.length ? Math.floor(Math.max(...aulas.map(a => Number(a.ordem) || 0)) / 10) * 10 + 10 : 10;
+    $("tituloFormAula").textContent = "Nova aula";
+    $("cancelarAula").hidden = true;
+  }
+
+  $("tabelaAulas").onclick = async e => {
+    const idEd = e.target.dataset.editar, idAp = e.target.dataset.apagar;
+    if (idEd) {
+      const a = aulas.find(x => x.id === idEd); editando = idEd;
+      $("aModulo").value = a.modulo || ""; $("aOrdem").value = a.ordem; $("aTitulo").value = a.titulo || "";
+      $("aVideo").value = a.video || ""; $("aMaterial").value = a.material || ""; $("aDescricao").value = a.descricao || "";
+      $("tituloFormAula").textContent = "Editando: " + a.titulo; $("cancelarAula").hidden = false;
+      $("formAula").scrollIntoView({ behavior: "smooth" });
+    }
+    if (idAp) {
+      const a = aulas.find(x => x.id === idAp);
+      if (!confirm(`Apagar a aula "${a.titulo}"? Não dá para desfazer.`)) return;
+      try { await deleteDoc(doc(db, "aulas", idAp)); if (editando === idAp) editando = null; await carregarAulas(); }
+      catch (err) { alert(erroPt(err)); }
+    }
+  };
+  $("cancelarAula").onclick = limparFormAula;
+
+  $("formAula").onsubmit = async e => {
+    e.preventDefault();
+    const dados = {
+      modulo: $("aModulo").value.trim(), ordem: Number($("aOrdem").value), titulo: $("aTitulo").value.trim(),
+      video: $("aVideo").value.trim(), material: $("aMaterial").value.trim(), descricao: $("aDescricao").value.trim(),
+    };
+    try {
+      if (editando) await setDoc(doc(db, "aulas", editando), dados);
+      else await addDoc(collection(db, "aulas"), dados);
+      editando = null;
+      aviso("msgAula", "Aula salva.", "ok");
+      await carregarAulas();
+    } catch (err) { aviso("msgAula", erroPt(err)); }
+  };
+
+  // ================= ALUNOS =================
+  let alunos = [];
+
+  async function carregarAlunos() {
+    const snap = await getDocs(collection(db, "alunos"));
+    alunos = snap.docs.map(d => ({ email: d.id, ...d.data() })).sort((a, b) => a.email.localeCompare(b.email));
+    $("qtdAlunos").textContent = alunos.length;
+    desenharAlunos();
+  }
+
+  function desenharAlunos() {
+    const q = $("buscaAluno").value.trim().toLowerCase();
+    const lista = alunos.filter(a => !q || a.email.includes(q) || String(a.nome || "").toLowerCase().includes(q));
+    $("tabelaAlunos").innerHTML = lista.map(a => `
+      <tr><td>${esc(a.email)}</td><td>${esc(a.nome)}</td>
+      <td><span class="tag ${a.ativo ? "on" : "off"}">${a.ativo ? "Liberado" : "Bloqueado"}</span></td>
+      <td class="acoes-td">
+        <button class="btn peq" data-alternar="${esc(a.email)}">${a.ativo ? "Bloquear" : "Liberar"}</button>
+        <button class="btn peq" data-senha="${esc(a.email)}">Reenviar e-mail de senha</button>
+      </td></tr>`).join("") || `<tr><td colspan="4" style="color:var(--suave)">Nenhum aluno.</td></tr>`;
+  }
+  $("buscaAluno").oninput = desenharAlunos;
+
+  $("tabelaAlunos").onclick = async e => {
+    const alt = e.target.dataset.alternar, sen = e.target.dataset.senha;
+    try {
+      if (alt) {
+        const a = alunos.find(x => x.email === alt);
+        await updateDoc(doc(db, "alunos", alt), { ativo: !a.ativo });
+        await carregarAlunos();
+      }
+      if (sen) { await sendPasswordResetEmail(auth, sen); alert("E-mail de senha enviado para " + sen); }
+    } catch (err) { alert(erroPt(err)); }
+  };
+
+  $("formAlunos").onsubmit = async e => {
+    e.preventDefault();
+    const linhas = $("listaEmails").value.split("\n").map(l => l.trim()).filter(Boolean);
+    const falhas = []; let ok = 0;
+    for (const [n, linha] of linhas.entries()) {
+      const [emailBruto, ...resto] = linha.split(",");
+      const email = chaveEmail(emailBruto), nome = resto.join(",").trim();
+      aviso("msgAlunos", `Processando ${n + 1} de ${linhas.length}: ${email}`, "");
+      try {
+        if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("e-mail inválido");
+        // 1) libera na lista de acesso
+        await setDoc(doc(db, "alunos", email), { nome, ativo: true, criadoEm: serverTimestamp() }, { merge: true });
+        // 2) cria a conta (se ainda não existir)
+        try { await createUserWithEmailAndPassword(auth2, email, senhaAleatoria()); await signOut(auth2); }
+        catch (err) { if (err.code !== "auth/email-already-in-use") throw err; }
+        // 3) e-mail para o aluno definir a senha
+        await sendPasswordResetEmail(auth, email);
+        ok++;
+      } catch (err) { falhas.push(`${email}: ${err.code ? erroPt(err) : err.message}`); }
+    }
+    aviso("msgAlunos", `${ok} aluno(s) liberado(s).` + (falhas.length ? " Falhas: " + falhas.join(" | ") : ""), falhas.length ? "erro" : "ok");
+    if (!falhas.length) $("listaEmails").value = "";
+    await carregarAlunos();
+  };
+</script>
+</body>
+</html>
