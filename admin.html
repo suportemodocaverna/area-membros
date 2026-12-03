@@ -8,82 +8,99 @@
 <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
-<header>
-  <a href="./"><strong data-curso="nome"></strong></a>
-  <span class="sub">Painel admin</span>
-  <div class="direita" id="usuario" hidden>
-    <a href="./">Ver aulas</a>
-    <span id="emailUsuario"></span>
-    <button id="sair">Sair</button>
-  </div>
-</header>
 
 <div id="telaCarregando" class="carregando">Carregando…</div>
 
-<div id="telaSemAcesso" class="centro" hidden>
-  <h1>Painel admin</h1>
-  <div class="caixa">
-    <p style="margin-top:0" id="textoSemAcesso">Entre pela página de aulas com uma conta de administrador.</p>
-    <a class="btn cheio" href="./">Ir para o login</a>
+<div id="telaSemAcesso" class="tela-login" hidden>
+  <div class="caixa-login">
+    <div class="logo" data-logo></div>
+    <h1 class="titulo-xl">Painel admin</h1>
+    <div class="card" style="margin-top:22px">
+      <p style="margin-top:0" id="textoSemAcesso">Entre pela página de aulas com uma conta de administrador.</p>
+      <a class="btn primario" href="./">Ir para o login</a>
+    </div>
   </div>
 </div>
 
-<div id="telaAdmin" class="admin" hidden>
+<div id="telaApp" class="app" hidden>
+  <aside id="sidebar" class="sidebar"></aside>
+  <div class="cortina"></div>
+  <div class="principal">
+    <header id="topo" class="topo"></header>
+    <main class="conteudo">
+     <div class="pagina">
 
-  <!-- ===== AULAS ===== -->
-  <section class="caixa">
-    <h2 id="tituloFormAula">Nova aula</h2>
-    <form id="formAula" class="grade">
-      <div><label>Módulo</label><input id="aModulo" list="listaModulos" placeholder="Ex.: Módulo 1 · Português"><datalist id="listaModulos"></datalist></div>
-      <div><label>Ordem (menor aparece primeiro)</label><input id="aOrdem" type="number" step="any" required></div>
-      <div class="todo"><label>Título da aula</label><input id="aTitulo" required></div>
-      <div class="todo"><label>Link do vídeo (YouTube, Vimeo, Google Drive ou embed do Panda)</label><input id="aVideo" type="url" placeholder="https://"></div>
-      <div class="todo"><label>Link do material em PDF (opcional)</label><input id="aMaterial" type="url" placeholder="https://"></div>
-      <div class="todo"><label>Descrição (opcional)</label><textarea id="aDescricao" rows="3"></textarea></div>
-      <div class="todo" style="display:flex;gap:10px;margin-top:14px">
-        <button class="btn cheio" type="submit">Salvar aula</button>
-        <button class="btn" type="button" id="cancelarAula" hidden>Cancelar edição</button>
-      </div>
-      <div class="todo msg" id="msgAula"></div>
-    </form>
-  </section>
+      <!-- ===== AULAS ===== -->
+      <section id="secAulas">
+        <div class="sobretitulo">Gestão</div>
+        <div class="cabecalho"><h1 class="titulo-xl">Gerenciar aulas</h1>
+          <div class="direita"><span class="chip"><span id="qtdAulas">0</span> aulas</span></div></div>
+        <hr class="separador">
 
-  <section class="caixa">
-    <h2>Aulas publicadas (<span id="qtdAulas">0</span>)</h2>
-    <table>
-      <thead><tr><th>Ordem</th><th>Módulo</th><th>Título</th><th></th></tr></thead>
-      <tbody id="tabelaAulas"></tbody>
-    </table>
-  </section>
+        <div class="card">
+          <h2 class="titulo-m" id="tituloFormAula">Nova aula</h2>
+          <form id="formAula" class="grade">
+            <div><label>Módulo</label><input id="aModulo" list="listaModulos" placeholder="Ex.: Língua Portuguesa"><datalist id="listaModulos"></datalist></div>
+            <div><label>Ordem (menor aparece primeiro)</label><input id="aOrdem" type="number" step="any" required></div>
+            <div class="todo"><label>Título da aula</label><input id="aTitulo" required></div>
+            <div class="todo"><label>Link do vídeo (YouTube, Vimeo, Google Drive ou embed do Panda)</label><input id="aVideo" type="url" placeholder="https://"></div>
+            <div class="todo"><label>Link do material em PDF (opcional)</label><input id="aMaterial" type="url" placeholder="https://"></div>
+            <div class="todo"><label>Descrição (opcional)</label><textarea id="aDescricao" rows="3"></textarea></div>
+            <div class="todo botoes" style="margin-bottom:0">
+              <button class="btn primario" type="submit">Salvar aula</button>
+              <button class="btn" type="button" id="cancelarAula" hidden>Cancelar edição</button>
+            </div>
+            <div class="todo msg" id="msgAula"></div>
+          </form>
+        </div>
 
-  <!-- ===== ALUNOS ===== -->
-  <section class="caixa">
-    <h2>Liberar acesso de alunos</h2>
-    <p style="margin-top:0;color:var(--suave);font-size:.9rem">
-      Coloque um e-mail por linha. Cada aluno recebe um e-mail com o link para criar a própria senha.
-      Opcional: depois do e-mail, uma vírgula e o nome (ex.: <code>maria@gmail.com, Maria Souza</code>).
-    </p>
-    <form id="formAlunos">
-      <textarea id="listaEmails" rows="4" placeholder="aluno1@gmail.com&#10;aluno2@hotmail.com, João Silva" required></textarea>
-      <button class="btn cheio" type="submit" style="margin-top:12px">Liberar acesso e enviar e-mails</button>
-      <div class="msg" id="msgAlunos"></div>
-    </form>
-  </section>
+        <div class="card">
+          <h2 class="titulo-m">Aulas publicadas</h2>
+          <div class="tabela-wrap"><table>
+            <thead><tr><th>Ordem</th><th>Módulo</th><th>Título</th><th></th></tr></thead>
+            <tbody id="tabelaAulas"></tbody>
+          </table></div>
+        </div>
+      </section>
 
-  <section class="caixa">
-    <h2>Alunos (<span id="qtdAlunos">0</span>)</h2>
-    <input id="buscaAluno" placeholder="Buscar por e-mail ou nome" style="margin-bottom:10px">
-    <table>
-      <thead><tr><th>E-mail</th><th>Nome</th><th>Acesso</th><th></th></tr></thead>
-      <tbody id="tabelaAlunos"></tbody>
-    </table>
-  </section>
+      <!-- ===== ALUNOS ===== -->
+      <section id="secAlunos" class="mt" style="padding-top:10px">
+        <div class="sobretitulo">Gestão</div>
+        <div class="cabecalho"><h1 class="titulo-xl">Alunos</h1>
+          <div class="direita"><span class="chip"><span id="qtdAlunos">0</span> alunos</span></div></div>
+        <hr class="separador">
+
+        <div class="card">
+          <h2 class="titulo-m">Liberar acesso</h2>
+          <p class="ajuda">
+            Coloque um e-mail por linha. Cada aluno recebe um e-mail com o link para criar a própria senha.
+            Opcional: depois do e-mail, uma vírgula e o nome (ex.: <code>maria@gmail.com, Maria Souza</code>).
+          </p>
+          <form id="formAlunos">
+            <textarea id="listaEmails" rows="4" placeholder="aluno1@gmail.com&#10;aluno2@hotmail.com, João Silva" required></textarea>
+            <div class="botoes" style="margin-bottom:0"><button class="btn primario" type="submit">Liberar acesso e enviar e-mails</button></div>
+            <div class="msg" id="msgAlunos"></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <h2 class="titulo-m">Lista de alunos</h2>
+          <input id="buscaAluno" placeholder="Buscar por e-mail ou nome" style="margin-bottom:10px">
+          <div class="tabela-wrap"><table>
+            <thead><tr><th>E-mail</th><th>Nome</th><th>Acesso</th><th></th></tr></thead>
+            <tbody id="tabelaAlunos"></tbody>
+          </table></div>
+        </div>
+      </section>
+
+     </div>
+    </main>
+    <footer class="rodape" data-curso="lema"></footer>
+  </div>
 </div>
 
-<footer data-curso="lema"></footer>
-
 <script type="module">
-  import { auth, db, FIREBASE, chaveEmail, esc, erroPt, preencherMarca } from "./comum.js";
+  import { auth, db, FIREBASE, chaveEmail, esc, erroPt, preencherMarca, montarShell, marcarAtivo } from "./comum.js";
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getAuth, onAuthStateChanged, signOut, sendPasswordResetEmail, createUserWithEmailAndPassword }
     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -91,10 +108,18 @@
     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   preencherMarca();
+  document.title = "Painel admin";
   const $ = id => document.getElementById(id);
-  const mostrar = tela => ["telaCarregando", "telaSemAcesso", "telaAdmin"].forEach(t => ($(t).hidden = t !== tela));
+  const mostrar = tela => ["telaCarregando", "telaSemAcesso", "telaApp"].forEach(t => ($(t).hidden = t !== tela));
   const aviso = (el, t, tipo = "erro") => { $(el).textContent = t; $(el).className = ($(el).className.includes("todo") ? "todo " : "") + "msg " + tipo; };
-  $("sair").onclick = () => signOut(auth);
+
+  // Menu: destaca a seção conforme o #aulas / #alunos
+  function secaoAtual() {
+    const alunos = location.hash === "#alunos";
+    marcarAtivo(alunos ? "admin-alunos" : "admin-aulas", alunos ? "Alunos" : "Gerenciar aulas", alunos ? "alunos" : "admin");
+    $(alunos ? "secAlunos" : "secAulas").scrollIntoView();
+  }
+  window.addEventListener("hashchange", secaoAtual);
 
   // App secundário: cria contas de alunos sem deslogar o admin
   const auth2 = getAuth(initializeApp(FIREBASE, "criador-de-contas"));
@@ -104,16 +129,16 @@
   }
 
   onAuthStateChanged(auth, async user => {
-    $("usuario").hidden = !user;
     if (!user) { mostrar("telaSemAcesso"); return; }
-    $("emailUsuario").textContent = user.email;
     try {
       const adm = await getDoc(doc(db, "admins", chaveEmail(user.email)));
       if (!adm.exists()) {
         $("textoSemAcesso").textContent = `A conta ${user.email} não é administradora.`;
         mostrar("telaSemAcesso"); return;
       }
-      mostrar("telaAdmin");
+      montarShell({ ativo: "admin-aulas", ehAdmin: true, email: user.email, aoSair: () => signOut(auth) });
+      mostrar("telaApp");
+      secaoAtual();
       await Promise.all([carregarAulas(), carregarAlunos()]);
     } catch (err) {
       $("textoSemAcesso").textContent = erroPt(err);
@@ -129,7 +154,7 @@
     aulas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     $("qtdAulas").textContent = aulas.length;
     $("tabelaAulas").innerHTML = aulas.map(a => `
-      <tr><td>${esc(a.ordem)}</td><td>${esc(a.modulo)}</td><td>${esc(a.titulo)}</td>
+      <tr><td>${esc(a.ordem)}</td><td>${a.modulo ? `<span class="tag">${esc(a.modulo)}</span>` : ""}</td><td>${esc(a.titulo)}</td>
       <td class="acoes-td">
         <button class="btn peq" data-editar="${esc(a.id)}">Editar</button>
         <button class="btn peq" data-apagar="${esc(a.id)}">Apagar</button>
@@ -154,7 +179,7 @@
       $("aModulo").value = a.modulo || ""; $("aOrdem").value = a.ordem; $("aTitulo").value = a.titulo || "";
       $("aVideo").value = a.video || ""; $("aMaterial").value = a.material || ""; $("aDescricao").value = a.descricao || "";
       $("tituloFormAula").textContent = "Editando: " + a.titulo; $("cancelarAula").hidden = false;
-      $("formAula").scrollIntoView({ behavior: "smooth" });
+      $("formAula").scrollIntoView({ behavior: "smooth", block: "center" });
     }
     if (idAp) {
       const a = aulas.find(x => x.id === idAp);
@@ -195,7 +220,7 @@
     const lista = alunos.filter(a => !q || a.email.includes(q) || String(a.nome || "").toLowerCase().includes(q));
     $("tabelaAlunos").innerHTML = lista.map(a => `
       <tr><td>${esc(a.email)}</td><td>${esc(a.nome)}</td>
-      <td><span class="tag ${a.ativo ? "on" : "off"}">${a.ativo ? "Liberado" : "Bloqueado"}</span></td>
+      <td><span class="estado ${a.ativo ? "on" : "off"}">${a.ativo ? "Liberado" : "Bloqueado"}</span></td>
       <td class="acoes-td">
         <button class="btn peq" data-alternar="${esc(a.email)}">${a.ativo ? "Bloquear" : "Liberar"}</button>
         <button class="btn peq" data-senha="${esc(a.email)}">Reenviar e-mail de senha</button>
