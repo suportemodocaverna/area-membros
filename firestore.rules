@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function logado() { return request.auth != null && request.auth.token.email != null; }
+    function meuEmail() { return request.auth.token.email.lower(); }
+    function ehAdmin() {
+      return logado() && exists(/databases/$(database)/documents/admins/$(meuEmail()));
+    }
+    function ehAluno() {
+      return logado()
+        && exists(/databases/$(database)/documents/alunos/$(meuEmail()))
+        && get(/databases/$(database)/documents/alunos/$(meuEmail())).data.ativo == true;
+    }
+
+    // Aulas: só alunos liberados (e admins) leem; só admins editam
+    match /aulas/{id} {
+      allow read: if ehAluno() || ehAdmin();
+      allow write: if ehAdmin();
+    }
+
+    // Lista de acesso: cada um lê só o próprio registro; admins leem e editam tudo
+    match /alunos/{email} {
+      allow read: if ehAdmin() || (logado() && email == meuEmail());
+      allow write: if ehAdmin();
+    }
+
+    // Admins: criados só pelo Console do Firebase
+    match /admins/{email} {
+      allow read: if logado() && email == meuEmail();
+      allow write: if false;
+    }
+
+    // Progresso: cada usuário só mexe no próprio
+    match /progresso/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
