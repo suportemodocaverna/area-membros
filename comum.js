@@ -67,16 +67,19 @@ export function logoHtml() {
 
 // ---------- Estrutura: menu lateral + barra do topo ----------
 // itens: [{ secao }, { id, rotulo, icone, href }]
-export function montarShell({ ativo, ehAdmin, email, aoSair }) {
+export function montarShell({ ativo, ehAdmin, email, aoSair, cursos = [] }) {
   const itens = [
     { secao: "Estudo" },
     { id: "inicio", rotulo: "Início", icone: "inicio", href: "./#/" },
-    { id: "aulas", rotulo: "Aulas", icone: "aulas", href: "./#/aulas" },
   ];
+  if (cursos.length) {
+    itens.push({ secao: "Meus cursos" });
+    cursos.forEach(c => itens.push({ id: "curso-" + c.id, rotulo: c.nome, icone: "aula", href: "./#/curso/" + encodeURIComponent(c.id) }));
+  }
   if (ehAdmin) itens.push(
     { secao: "Gestão" },
-    { id: "admin-aulas", rotulo: "Gerenciar aulas", icone: "admin", href: "admin.html#aulas" },
-    { id: "admin-alunos", rotulo: "Alunos", icone: "alunos", href: "admin.html#alunos" },
+    { id: "admin-conteudo", rotulo: "Cursos e aulas", icone: "admin", href: "admin.html#conteudo" },
+    { id: "admin-alunos", rotulo: "Alunos e acessos", icone: "alunos", href: "admin.html#alunos" },
   );
   const sb = document.getElementById("sidebar");
   sb.innerHTML =
