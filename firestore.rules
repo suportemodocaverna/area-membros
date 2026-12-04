@@ -30,10 +30,21 @@ service cloud.firestore {
       }
     }
 
-    // Cadastro do aluno (cursos liberados): cada um lê o próprio; admins leem e editam tudo
+    // Cadastro do aluno (cursos liberados): cada um lê o próprio; admins leem e editam tudo.
+    // O próprio aluno pode CRIAR o cadastro dele (autocadastro), mas só com nome/WhatsApp
+    // e lista de cursos vazia. Depois disso, só admins alteram (liberar cursos, bloquear).
     match /alunos/{email} {
       allow read: if ehAdmin() || (logado() && email == meuEmail());
-      allow write: if ehAdmin();
+      allow create: if ehAdmin() || (
+        logado() && email == meuEmail()
+        && request.resource.data.keys().hasOnly(['nome', 'whatsapp', 'ativo', 'cursos', 'autoCadastro', 'criadoEm'])
+        && request.resource.data.nome is string && request.resource.data.nome.size() <= 100
+        && request.resource.data.whatsapp is string && request.resource.data.whatsapp.size() <= 25
+        && request.resource.data.ativo == true
+        && request.resource.data.cursos == []
+        && request.resource.data.criadoEm == request.time
+      );
+      allow update, delete: if ehAdmin();
     }
 
     // Admins: criados só pelo Console do Firebase
