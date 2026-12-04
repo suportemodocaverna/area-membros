@@ -28,6 +28,17 @@ service cloud.firestore {
         allow read: if ehAdmin() || temCurso(c);
         allow write: if ehAdmin();
       }
+      // Avisos de um curso: só quem adquiriu o curso (e admins)
+      match /avisos/{a} {
+        allow read: if ehAdmin() || temCurso(c);
+        allow write: if ehAdmin();
+      }
+    }
+
+    // Avisos gerais: qualquer pessoa logada lê; só admins publicam
+    match /avisosGerais/{a} {
+      allow read: if logado();
+      allow write: if ehAdmin();
     }
 
     // Cadastro do aluno (cursos liberados): cada um lê o próprio; admins leem e editam tudo.
@@ -53,9 +64,10 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // Progresso: cada usuário só mexe no próprio
+    // Progresso: cada usuário só mexe no próprio; admins podem ler (acompanhamento)
     match /progresso/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if (request.auth != null && request.auth.uid == uid) || ehAdmin();
+      allow write: if request.auth != null && request.auth.uid == uid;
     }
   }
 }
