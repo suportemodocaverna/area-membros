@@ -26,6 +26,22 @@
       <button class="btn primario largo" type="submit">Entrar</button>
       <p style="margin:16px 0 0"><button type="button" class="link" id="esqueci">Esqueci minha senha</button></p>
       <div class="msg" id="msgLogin"></div>
+      <p class="nota" style="margin-bottom:0">Ainda não tem conta? <button type="button" class="link" id="irCadastro">Criar conta</button></p>
+    </form>
+    <form id="formCadastro" class="card" style="margin-top:22px" hidden>
+      <h2 class="titulo-m" style="margin-bottom:0">Criar conta</h2>
+      <label for="cadNome">Nome completo</label>
+      <input id="cadNome" autocomplete="name" required maxlength="100">
+      <label for="cadEmail">E-mail</label>
+      <input id="cadEmail" type="email" autocomplete="email" required>
+      <label for="cadWhats">WhatsApp (com DDD)</label>
+      <input id="cadWhats" type="tel" autocomplete="tel" placeholder="(81) 99999-9999" maxlength="25">
+      <label for="cadSenha">Senha (mínimo 6 caracteres)</label>
+      <input id="cadSenha" type="password" autocomplete="new-password" minlength="6" required>
+      <button class="btn primario largo" type="submit">Criar conta</button>
+      <p class="nota">Depois do cadastro, seus cursos aparecem assim que a compra for confirmada.</p>
+      <div class="msg" id="msgCadastro"></div>
+      <p class="nota" style="margin-bottom:0">Já tem conta? <button type="button" class="link" id="irLogin">Entrar</button></p>
     </form>
     <p class="nota" id="suporte" hidden>
       Problemas para entrar? <a id="linkSuporte" target="_blank" rel="noopener">Fale com o suporte</a>
@@ -48,9 +64,9 @@
 <script type="module">
   import { auth, db, CURSO, chaveEmail, esc, embed, erroPt, preencherMarca, montarShell, marcarAtivo, icone }
     from "./comum.js";
-  import { onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut }
+  import { onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, createUserWithEmailAndPassword }
     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-  import { doc, getDoc, setDoc, getDocs, collection }
+  import { doc, getDoc, setDoc, getDocs, collection, serverTimestamp }
     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   preencherMarca();
@@ -76,6 +92,27 @@
       await sendPasswordResetEmail(auth, email);
       msg("Se esse e-mail estiver cadastrado, você vai receber um link para criar uma nova senha. Confira o spam.", "ok");
     } catch (err) { msg(erroPt(err)); }
+  };
+
+  // ---------- Cadastro do aluno ----------
+  // A conta nasce sem cursos; o admin libera depois. As regras do Firestore só permitem
+  // ao aluno criar o próprio cadastro com nome/WhatsApp e lista de cursos vazia.
+  const cadastroDoc = (nomeC, whats) => ({ nome: nomeC, whatsapp: whats, ativo: true, cursos: [], autoCadastro: true, criadoEm: serverTimestamp() });
+  let cadastroEmAndamento = null;
+  $("irCadastro").onclick = () => { $("formLogin").hidden = true; $("formCadastro").hidden = false; $("cadEmail").value = $("email").value; };
+  $("irLogin").onclick = () => { $("formCadastro").hidden = true; $("formLogin").hidden = false; };
+  $("formCadastro").onsubmit = async e => {
+    e.preventDefault();
+    const m = (t, tipo = "erro") => { $("msgCadastro").textContent = t; $("msgCadastro").className = "msg " + tipo; };
+    const nomeC = $("cadNome").value.trim(), email = chaveEmail($("cadEmail").value), whats = $("cadWhats").value.trim();
+    m("Criando sua conta…", "");
+    cadastroEmAndamento = (async () => {
+      await createUserWithEmailAndPassword(auth, email, $("cadSenha").value);
+      await setDoc(doc(db, "alunos", email), cadastroDoc(nomeC, whats));
+    })();
+    try { await cadastroEmAndamento; m(""); }
+    catch (err) { m(erroPt(err)); }
+    finally { cadastroEmAndamento = null; }
   };
 
   // ---------- Estado ----------
@@ -124,10 +161,16 @@
       if (!user) { mostrar("telaLogin"); return; }
       mostrar("telaCarregando");
       uid = user.uid;
+      if (cadastroEmAndamento) await cadastroEmAndamento.catch(() => {});
       try {
         const chave = chaveEmail(user.email);
-        const [adm, alu] = await Promise.all([getDoc(doc(db, "admins", chave)), getDoc(doc(db, "alunos", chave))]);
+        let [adm, alu] = await Promise.all([getDoc(doc(db, "admins", chave)), getDoc(doc(db, "alunos", chave))]);
         const ehAdmin = adm.exists();
+        // Conta sem cadastro (ex.: o cadastro falhou no meio): cria agora, sem cursos
+        if (!ehAdmin && !alu.exists()) {
+          await setDoc(doc(db, "alunos", chave), cadastroDoc(user.email.split("@")[0], ""));
+          alu = await getDoc(doc(db, "alunos", chave));
+        }
         const cadastro = alu.exists() ? alu.data() : {};
         liberado = ehAdmin || cadastro.ativo === true;
         nome = cadastro.nome || (adm.exists() && adm.data().nome) || user.email.split("@")[0];
@@ -168,7 +211,7 @@
     if (!liberado) { marcarAtivo("inicio", "Início"); el.innerHTML = telaAviso("Sua conta ainda não tem acesso às aulas, ou o acesso foi encerrado. Se você já é aluno, fale com o suporte."); }
     else if (p[0] === "curso" && c) { marcarAtivo("curso-" + c.id, c.nome, "aula"); el.innerHTML = telaCurso(c); }
     else if (p[0] === "aula" && c) { marcarAtivo("curso-" + c.id, c.nome, "aula"); el.innerHTML = telaAula(c, p[2]); ligarAula(); }
-    else { marcarAtivo("inicio", "Início"); el.innerHTML = cursos.length ? telaInicio() : telaAviso("Você ainda não tem cursos liberados. Assim que sua compra for confirmada, eles aparecem aqui."); }
+    else { marcarAtivo("inicio", "Início"); el.innerHTML = cursos.length ? telaInicio() : telaAviso("Seu cadastro está feito! Você ainda não tem cursos liberados: assim que sua compra for confirmada, eles aparecem aqui."); }
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", rotear);
