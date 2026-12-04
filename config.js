@@ -20,7 +20,7 @@ export const CURSO = {
   // Texto do logo no menu lateral
   marca: "Modo Caverna",
   // Imagem do logo (ex.: "logo.png" enviado para o repositório). Vazio = ícone simples.
-  logo: "",
+  logo: "https://modocavernaconcursos.com.br/logo.png",
   subtitulo: "Área de membros",
   lema: "É tempo ruim o tempo todo",
   // Link de suporte mostrado na tela de login (ou deixe "")
