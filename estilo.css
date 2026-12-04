@@ -202,3 +202,8 @@ select { appearance: auto; }
 dialog { border: 1px solid var(--linha-2); border-radius: 6px; padding: 26px; max-width: 520px; width: calc(100% - 32px); box-shadow: 0 20px 60px rgba(0,0,0,.2); }
 dialog::backdrop { background: rgba(30,20,15,.35); }
 .estado.espera { background: #fbf0d5; color: #8a5a00; }
+/* Logo em imagem: menu lateral e tela de login */
+.sidebar .logo { padding: 8px 18px; }
+.sidebar .logo img { height: 40px; }
+.tela-login .logo img { height: 120px; }
+.tela-login .logo:has(img) span { display: none; }
