@@ -63,7 +63,7 @@
 </div>
 
 <script type="module">
-  import { auth, db, CURSO, chaveEmail, esc, embed, erroPt, preencherMarca, montarShell, marcarAtivo, icone }
+  import { auth, db, CURSO, chaveEmail, esc, embed, erroPt, preencherMarca, montarShell, marcarAtivo, icone, anel, ms, dataCurta, limparBadges }
     from "./comum.js";
   import { onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut, createUserWithEmailAndPassword }
     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -118,8 +118,11 @@
 
   // ---------- Estado ----------
   // cursos: só os que o aluno adquiriu (admin vê todos). Cada um: { id, nome, descricao, aulas: [], modulos: [] }
-  let cursos = [], vistas = new Set(), uid = null, nome = "", liberado = false;
+  let cursos = [], vistas = new Set(), uid = null, nome = "", liberado = false, emailUsuario = "", ehAdminAtual = false;
+  // Avisos: { id, titulo, texto, criadoEm, curso: {id, nome} | null (geral) }
+  let avisos = [], novidadesVistasEm = 0;
   const DEMO = location.hostname === "localhost" && location.search.includes("demo");
+  const SETE_DIAS = 7 * 24 * 3600 * 1000;
   const porOrdem = (a, b) => (Number(a.ordem) || 0) - (Number(b.ordem) || 0) || String(a.nome || a.titulo).localeCompare(String(b.nome || b.titulo));
 
   function prepararCurso(c) {
@@ -133,10 +136,39 @@
     });
   }
 
+  // ---------- Novidades: aulas novas e avisos ----------
+  const ehNova = a => !vistas.has(a.id) && ms(a.criadoEm) > Date.now() - SETE_DIAS;
+  const aulasNovas = () => cursos.flatMap(c => c.aulas.filter(ehNova)).sort((x, y) => ms(y.criadoEm) - ms(x.criadoEm));
+  const naoLido = av => ms(av.criadoEm) > novidadesVistasEm;
+  const qtdNovidades = () => avisos.filter(naoLido).length + aulasNovas().filter(a => ms(a.criadoEm) > novidadesVistasEm).length;
+  const pctCurso = c => c.aulas.length ? Math.round(feitas(c) / c.aulas.length * 100) : 0;
+
   function entrarNoApp(email, ehAdmin) {
-    montarShell({ ativo: "inicio", ehAdmin, email, cursos, aoSair: () => (DEMO ? location.reload() : signOut(auth)) });
+    emailUsuario = email; ehAdminAtual = ehAdmin;
+    montarShell({
+      ativo: "inicio", ehAdmin, email, comAvisos: liberado, novidades: qtdNovidades(),
+      cursos: cursos.map(c => ({ id: c.id, nome: c.nome, pct: pctCurso(c) })),
+      aoSair: () => (DEMO ? location.reload() : signOut(auth)),
+    });
     mostrar("telaApp");
     rotear();
+  }
+
+  // Atualiza os anéis de progresso do menu sem redesenhar a tela
+  function atualizarAneis() {
+    for (const c of cursos) {
+      const a = document.querySelector(`#sidebar .menu-item[data-id="curso-${CSS.escape(c.id)}"] .anel`);
+      if (a) a.outerHTML = anel(pctCurso(c));
+    }
+  }
+
+  async function carregarAvisos() {
+    const gerais = getDocs(collection(db, "avisosGerais")).then(s => s.docs.map(d => ({ id: d.id, ...d.data(), curso: null })));
+    const porCurso = cursos.map(c => getDocs(collection(db, "cursos", c.id, "avisos"))
+      .then(s => s.docs.map(d => ({ id: d.id, ...d.data(), curso: { id: c.id, nome: c.nome } })))
+      .catch(() => []));
+    const listas = await Promise.all([gerais.catch(() => []), ...porCurso]);
+    avisos = listas.flat().sort((x, y) => ms(y.criadoEm) - ms(x.criadoEm));
   }
 
   function iniciar() {
@@ -145,7 +177,7 @@
       cursos = [
         { id: "pcpe", nome: "PCPE · Agente", descricao: "Curso completo para Agente da Polícia Civil de Pernambuco.", aulas: [
           { id: "a1", modulo: "Língua Portuguesa", titulo: "Interpretação e Compreensão de Textos", ordem: 10, video: "https://youtu.be/dQw4w9WgXcQ", descricao: "Como ler o enunciado e achar a ideia central." },
-          { id: "a2", modulo: "Língua Portuguesa", titulo: "Crase sem medo", ordem: 20, video: "https://youtu.be/dQw4w9WgXcQ" },
+          { id: "a2", modulo: "Língua Portuguesa", titulo: "Crase sem medo", ordem: 20, video: "https://youtu.be/dQw4w9WgXcQ", criadoEm: Date.now() - 2 * 3600e3 },
           { id: "a3", modulo: "Direito Penal", titulo: "Princípios do Direito Penal", ordem: 30, video: "", material: "https://example.com" },
         ] },
         { id: "ppe", nome: "PPPE · Polícia Penal", descricao: "Preparação para a Polícia Penal de Pernambuco.", aulas: [
@@ -155,6 +187,11 @@
       ];
       cursos.forEach(prepararCurso);
       vistas = new Set(["a1"]);
+      novidadesVistasEm = Date.now() - 24 * 3600e3;
+      avisos = [
+        { id: "v1", titulo: "Simulado no sábado", texto: "Sábado às 9h teremos simulado ao vivo.\nLink no grupo do WhatsApp.", criadoEm: Date.now() - 3600e3, curso: { id: "pcpe", nome: "PCPE · Agente" } },
+        { id: "v2", titulo: "Bem-vindos à nova área de membros!", texto: "Agora todas as aulas ficam aqui.", criadoEm: Date.now() - 3 * 24 * 3600e3, curso: null },
+      ];
       entrarNoApp("aluna@exemplo.com", false);
       return;
     }
@@ -186,7 +223,11 @@
             c.aulas = s.docs.map(d => ({ id: d.id, ...d.data() }));
             prepararCurso(c);
           }));
-          vistas = new Set(prog.exists() ? prog.data().vistas || [] : []);
+          const p = prog.exists() ? prog.data() : {};
+          vistas = new Set(p.vistas || []);
+          // Primeiro acesso: considera "novidade" só o que saiu na última semana
+          novidadesVistasEm = ms(p.novidadesVistasEm) || Date.now() - SETE_DIAS;
+          await carregarAvisos();
         }
         entrarNoApp(user.email, ehAdmin);
       } catch (err) {
@@ -197,9 +238,12 @@
     });
   }
 
+  // Salva o progresso (com o e-mail, para o admin acompanhar) e atualiza os anéis do menu
   const salvarProgresso = () => {
+    atualizarAneis();
     if (DEMO) return;
-    setDoc(doc(db, "progresso", uid), { vistas: [...vistas] }).catch(console.error);
+    setDoc(doc(db, "progresso", uid), { vistas: [...vistas], email: chaveEmail(emailUsuario), atualizadoEm: serverTimestamp() }, { merge: true })
+      .catch(console.error);
   };
 
   // ---------- Rotas: #/   #/curso/C   #/aula/C/A ----------
@@ -212,6 +256,7 @@
     if (!liberado) { marcarAtivo("inicio", "Início"); el.innerHTML = telaAviso("Sua conta ainda não tem acesso às aulas, ou o acesso foi encerrado. Se você já é aluno, fale com o suporte."); }
     else if (p[0] === "curso" && c) { marcarAtivo("curso-" + c.id, c.nome, "aula"); el.innerHTML = telaCurso(c); }
     else if (p[0] === "aula" && c) { marcarAtivo("curso-" + c.id, c.nome, "aula"); el.innerHTML = telaAula(c, p[2]); ligarAula(); }
+    else if (p[0] === "avisos") { marcarAtivo("avisos", "Avisos e novidades", "aviso"); el.innerHTML = telaAvisos(); marcarNovidadesVistas(); }
     else { marcarAtivo("inicio", "Início"); el.innerHTML = cursos.length ? telaInicio() : telaAviso("Seu cadastro está feito! Você ainda não tem cursos liberados: assim que sua compra for confirmada, eles aparecem aqui."); }
     window.scrollTo(0, 0);
   }
@@ -229,7 +274,7 @@
     return `<a class="${cls}" href="${linkAula(a)}">
       <span class="circ">✓</span>
       <span class="item-txt">
-        <span class="item-tit">${esc(a.titulo)}</span>
+        <span class="item-tit">${esc(a.titulo)}${ehNova(a) ? ` <span class="tag-nova">NOVA</span>` : ""}</span>
         <span class="item-meta">${mostrarCurso ? `<span class="tag">${esc(a.curso.nome)}</span>` : ""}${a.modulo ? esc(a.modulo) + " · " : ""}Aula ${a.n}${a.material ? " · com material" : ""}</span>
       </span></a>`;
   }
@@ -241,6 +286,51 @@
 
   function telaAviso(texto) {
     return `<div class="pagina">${cabecalhoOla()}<div class="card"><div class="aviso" style="margin-bottom:0">${esc(texto)}</div></div></div>`;
+  }
+
+  // ---------- Avisos e novidades ----------
+  function blocoAviso(av) {
+    return `<div class="aviso-item${naoLido(av) ? " nao-lido" : ""}">
+      <div class="aviso-tit">${esc(av.titulo)}</div>
+      <div class="aviso-meta">${av.curso ? `<span class="tag">${esc(av.curso.nome)}</span>` : `<span class="tag geral">Geral</span>`}${dataCurta(av.criadoEm)}</div>
+      <div class="aviso-texto">${esc(av.texto)}</div></div>`;
+  }
+
+  // Alerta no topo do Início quando há aulas novas ou avisos não lidos
+  function alertaNovidades() {
+    const novasAulas = aulasNovas().filter(a => ms(a.criadoEm) > novidadesVistasEm).length;
+    const novosAvisos = avisos.filter(naoLido).length;
+    if (!novasAulas && !novosAvisos) return "";
+    const partes = [];
+    if (novasAulas) partes.push(`<b>${novasAulas} ${novasAulas > 1 ? "aulas novas" : "aula nova"}</b>`);
+    if (novosAvisos) partes.push(`<b>${novosAvisos} ${novosAvisos > 1 ? "avisos" : "aviso"}</b>`);
+    return `<a class="alerta-novas" href="#/avisos">${icone("sino")}<span>Você tem ${partes.join(" e ")} desde a última visita.</span><span class="link-sub" style="margin-left:auto">Ver →</span></a>`;
+  }
+
+  function telaAvisos() {
+    const novas = aulasNovas();
+    return `<div class="pagina">
+      <div class="sobretitulo">Fique por dentro</div>
+      <h1 class="titulo-xl">Avisos e novidades</h1>
+      <hr class="separador">
+      <div class="card">
+        <h2 class="titulo-m">Aulas novas (últimos 7 dias)</h2>
+        ${novas.length ? `<ul class="lista" style="margin:0">${novas.map(a => itemAula(a, null, true)).join("")}</ul>`
+          : `<p class="ajuda" style="margin:0">Nenhuma aula nova por enquanto.</p>`}
+      </div>
+      <div class="card">
+        <h2 class="titulo-m">Avisos</h2>
+        ${avisos.length ? avisos.map(blocoAviso).join("") : `<p class="ajuda" style="margin:0">Nenhum aviso publicado.</p>`}
+      </div>
+    </div>`;
+  }
+
+  // Ao abrir os avisos: zera o sino e guarda a data, para não alertar de novo
+  function marcarNovidadesVistas() {
+    limparBadges();
+    if (DEMO || !uid) return;
+    setDoc(doc(db, "progresso", uid), { novidadesVistasEm: serverTimestamp(), email: chaveEmail(emailUsuario) }, { merge: true })
+      .catch(console.error);
   }
 
   function telaInicio() {
@@ -259,7 +349,8 @@
     const seguintes = prox ? cAtual.aulas.slice(i, i + 3) : [];
 
     return `<div class="pagina">
-      ${cabecalhoOla(`<div class="direita"><span class="chip">${icone("aulas")} ${f} de ${total} aulas</span></div>`)}
+      ${cabecalhoOla(`<div class="direita"><span class="chip">${anel(pct(f, total), 20)} ${f} de ${total} aulas</span></div>`)}
+      ${alertaNovidades()}
 
       <div class="sobretitulo">Continue de onde parou · ${esc(cAtual.nome)}</div>
       <div class="cabecalho" style="margin-bottom:14px">
@@ -286,7 +377,7 @@
       <div class="grade-mod">${cursos.map(c => {
         const mf = feitas(c);
         return `<a class="mod curso-card" href="${linkCurso(c)}">
-          <h3>${esc(c.nome)}</h3>
+          <div class="topo-card"><h3>${esc(c.nome)}</h3>${anel(pct(mf, c.aulas.length), 30)}</div>
           ${c.descricao ? `<div class="desc-curta">${esc(c.descricao)}</div>` : ""}
           <div class="meta">${mf} de ${c.aulas.length} aulas vistas</div>
           <div class="barra"><i style="width:${pct(mf, c.aulas.length)}%"></i></div>
@@ -300,7 +391,7 @@
     return `<div class="pagina">
       <div class="sobretitulo">Curso</div>
       <div class="cabecalho"><h1 class="titulo-xl">${esc(c.nome)}</h1>
-        <div class="direita"><span class="chip">${f} de ${c.aulas.length} vistas</span></div></div>
+        <div class="direita"><span class="chip">${anel(pct(f, c.aulas.length), 20)} ${f} de ${c.aulas.length} vistas · ${pct(f, c.aulas.length)}%</span></div></div>
       ${c.descricao ? `<div class="frase" style="font-style:normal">${esc(c.descricao)}</div>` : ""}
       <hr class="separador">
       ${c.aulas.length ? `
