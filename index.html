@@ -281,7 +281,15 @@
 
   function cabecalhoOla(extra = "") {
     return `<div class="cabecalho"><h1 class="titulo-xl">Olá, ${esc(primeiroNome())}</h1>${extra}</div>
-      <div class="frase">${esc(CURSO.lema)}</div><hr class="separador">`;
+      <div class="frase">${esc(fraseDoDia())}</div><hr class="separador">`;
+  }
+  // Frase motivacional que muda a cada dia (mesma frase para todos no mesmo dia)
+  function fraseDoDia() {
+    const lista = (CURSO.frases || []).filter(Boolean);
+    if (!lista.length) return CURSO.lema;
+    const h = new Date();
+    const dia = Math.floor(Date.UTC(h.getFullYear(), h.getMonth(), h.getDate()) / 864e5);
+    return lista[dia % lista.length];
   }
 
   function telaAviso(texto) {
