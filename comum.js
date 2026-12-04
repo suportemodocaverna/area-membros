@@ -58,7 +58,26 @@ const ICONES = {
   sair: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   usuario: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/>',
+  sino: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  aviso: '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
 };
+
+// Anel de progresso (0 a 100). Verde quando completo.
+export function anel(pct, tam = 18) {
+  const p = Math.max(0, Math.min(100, Math.round(pct || 0)));
+  const r = 7, c = 2 * Math.PI * r, cheio = p >= 100;
+  return `<svg class="anel${cheio ? " completo" : ""}" width="${tam}" height="${tam}" viewBox="0 0 18 18" role="img" aria-label="${p}% concluído">
+    <title>${p}% concluído</title>
+    <circle cx="9" cy="9" r="${r}" fill="none" stroke="var(--linha-2)" stroke-width="2.6"/>
+    <circle cx="9" cy="9" r="${r}" fill="none" stroke="${cheio ? "var(--ok)" : "var(--vermelho)"}" stroke-width="2.6"
+      stroke-dasharray="${(c * p / 100).toFixed(2)} ${c.toFixed(2)}" stroke-linecap="round" transform="rotate(-90 9 9)"/>
+    ${cheio ? `<path d="m5.6 9.2 2.2 2.2 4.4-4.6" fill="none" stroke="var(--ok)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` : ""}
+  </svg>`;
+}
+
+// Converte Timestamp do Firestore (ou número/Date) em milissegundos
+export const ms = t => !t ? 0 : typeof t === "number" ? t : t.toMillis ? t.toMillis() : t.seconds ? t.seconds * 1000 : new Date(t).getTime();
+export const dataCurta = t => { const d = new Date(ms(t)); return isNaN(d) || !ms(t) ? "" : d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }); };
 export const icone = (nome, cls = "ic") =>
   `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[nome] || ""}</svg>`;
 
@@ -68,27 +87,30 @@ export function logoHtml() {
 }
 
 // ---------- Estrutura: menu lateral + barra do topo ----------
-// itens: [{ secao }, { id, rotulo, icone, href }]
-export function montarShell({ ativo, ehAdmin, email, aoSair, cursos = [] }) {
+// cursos: [{ id, nome, pct }]  ·  novidades: nº de avisos/aulas novas não vistas (sino)
+export function montarShell({ ativo, ehAdmin, email, aoSair, cursos = [], novidades = 0, comAvisos = false }) {
   const itens = [
     { secao: "Estudo" },
     { id: "inicio", rotulo: "Início", icone: "inicio", href: "./#/" },
   ];
+  if (comAvisos) itens.push({ id: "avisos", rotulo: "Avisos e novidades", icone: "aviso", href: "./#/avisos", badge: novidades });
   if (cursos.length) {
     itens.push({ secao: "Meus cursos" });
-    cursos.forEach(c => itens.push({ id: "curso-" + c.id, rotulo: c.nome, icone: "aula", href: "./#/curso/" + encodeURIComponent(c.id) }));
+    cursos.forEach(c => itens.push({ id: "curso-" + c.id, rotulo: c.nome, icone: "aula", href: "./#/curso/" + encodeURIComponent(c.id), anel: c.pct }));
   }
   if (ehAdmin) itens.push(
     { secao: "Gestão" },
     { id: "admin-conteudo", rotulo: "Cursos e aulas", icone: "admin", href: "admin.html#conteudo" },
     { id: "admin-alunos", rotulo: "Alunos e acessos", icone: "alunos", href: "admin.html#alunos" },
+    { id: "admin-avisos", rotulo: "Lançar avisos", icone: "aviso", href: "admin.html#avisos" },
   );
   const sb = document.getElementById("sidebar");
   sb.innerHTML =
     `<a class="logo" href="./#/">${logoHtml()}</a>` +
     itens.map(i => i.secao
       ? `<div class="menu-sec">${esc(i.secao)}</div>`
-      : `<a class="menu-item${i.id === ativo ? " ativo" : ""}" data-id="${i.id}" href="${i.href}">${icone(i.icone)}${esc(i.rotulo)}</a>`).join("") +
+      : `<a class="menu-item${i.id === ativo ? " ativo" : ""}" data-id="${i.id}" href="${i.href}">${icone(i.icone)}<span class="menu-rot">${esc(i.rotulo)}</span>${
+          i.badge ? `<span class="badge" data-badge>${i.badge}</span>` : ""}${i.anel != null ? anel(i.anel) : ""}</a>`).join("") +
     `<div class="menu-rodape"><button class="menu-item" id="btnSair">${icone("sair")}Sair</button></div>`;
   document.getElementById("btnSair").onclick = aoSair;
 
@@ -96,12 +118,17 @@ export function montarShell({ ativo, ehAdmin, email, aoSair, cursos = [] }) {
   topo.innerHTML =
     `<button class="btn-menu" id="btnMenu" aria-label="Abrir menu">${icone("menu")}</button>
      <div class="migalha" id="migalha"></div>
-     <div class="topo-dir"><span class="chip-usuario">${icone("usuario")}<b>${esc(email)}</b></span></div>`;
+     <div class="topo-dir">
+       ${comAvisos ? `<a class="sino" href="./#/avisos" title="Avisos e novidades" aria-label="Avisos e novidades">${icone("sino")}${novidades ? `<span class="badge" data-badge>${novidades}</span>` : ""}</a>` : ""}
+       <span class="chip-usuario">${icone("usuario")}<b>${esc(email)}</b></span></div>`;
   const app = document.querySelector(".app");
   document.getElementById("btnMenu").onclick = () => app.classList.toggle("menu-aberto");
   document.querySelector(".cortina").onclick = () => app.classList.remove("menu-aberto");
   sb.addEventListener("click", e => { if (e.target.closest("a")) app.classList.remove("menu-aberto"); });
 }
+
+// Zera o contador do sino e do menu (depois que o aluno abre os avisos)
+export function limparBadges() { document.querySelectorAll("[data-badge]").forEach(b => b.remove()); }
 
 export function marcarAtivo(id, rotulo, nomeIcone) {
   document.querySelectorAll("#sidebar .menu-item[data-id]").forEach(a => a.classList.toggle("ativo", a.dataset.id === id));
