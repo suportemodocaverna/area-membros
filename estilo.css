@@ -207,3 +207,27 @@ dialog::backdrop { background: rgba(30,20,15,.35); }
 .sidebar .logo img { height: 40px; }
 .tela-login .logo img { height: 120px; }
 .tela-login .logo:has(img) span { display: none; }
+/* Avisos, alertas e progresso */
+.menu-item .menu-rot { flex: 1; min-width: 0; }
+.menu-item .anel { flex: none; }
+.badge { background: var(--vermelho); color: #fff; font-size: .7rem; font-weight: 700; border-radius: 999px; padding: 1px 7px; line-height: 1.5; }
+.sino { position: relative; display: grid; place-items: center; width: 38px; height: 36px; border: 1px solid var(--linha-2); border-radius: 4px; color: var(--texto); text-decoration: none; }
+.sino .badge { position: absolute; top: -7px; right: -8px; }
+.tag-nova { display: inline-block; background: var(--vermelho); color: #fff; border-radius: 3px; padding: 0 6px; font-size: .66rem; font-weight: 700; letter-spacing: .06em; }
+.alerta-novas { display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--linha-2); border-left: 4px solid var(--vermelho); padding: 12px 16px; margin-bottom: 18px; text-decoration: none; color: var(--texto); }
+.alerta-novas .ic { color: var(--vermelho); }
+.alerta-novas b { color: var(--vermelho); }
+.aviso-item { padding: 16px 0; border-top: 1px solid var(--linha); }
+.aviso-item:first-of-type { border-top: 0; padding-top: 0; }
+.aviso-item.nao-lido .aviso-tit::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--vermelho); margin-right: 8px; vertical-align: middle; }
+.aviso-tit { font-weight: 700; font-size: 1rem; }
+.aviso-meta { display: flex; gap: 8px; align-items: center; font-size: .8rem; color: var(--suave); margin: 4px 0 6px; flex-wrap: wrap; }
+.aviso-texto { white-space: pre-line; font-size: .93rem; }
+.tag.geral { border-color: var(--suave); color: var(--suave); }
+.curso-card .topo-card { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.tag.prog-alunos { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 4px; white-space: nowrap; }
+.tag.prog-alunos svg { flex: none; }
+.barra-sel { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--bege); border: 1px solid var(--bege-borda); padding: 10px 14px; margin: 10px 0; }
+td.sel, th.sel { width: 28px; }
+td.sel input, th.sel input { width: auto; accent-color: var(--vermelho); }
+.dlg-acoes-topo { display: flex; gap: 12px; margin: 6px 0 2px; font-size: .85rem; }
