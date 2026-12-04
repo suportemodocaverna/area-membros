@@ -88,7 +88,7 @@
       <section id="secAlunos" class="mt" style="padding-top:10px">
         <div class="sobretitulo">Gestão</div>
         <div class="cabecalho"><h1 class="titulo-xl">Alunos e acessos</h1>
-          <div class="direita"><span class="chip"><span id="qtdAlunos">0</span> alunos</span></div></div>
+          <div class="direita"><span class="chip">Alunos: <span id="qtdAlunos">0</span></span></div></div>
         <hr class="separador">
 
         <div class="card">
@@ -189,7 +189,8 @@
   function demoApi() {
     const m = { cursos: [{ id: "pcpe", nome: "PCPE · Agente", ordem: 10, descricao: "Curso completo." }, { id: "ppe", nome: "PPPE · Polícia Penal", ordem: 20 }],
       aulas: { pcpe: [{ id: "a1", modulo: "Português", titulo: "Interpretação de textos", ordem: 10 }], ppe: [] },
-      alunos: [{ email: "maria@gmail.com", nome: "Maria Souza", ativo: true, cursos: ["pcpe"] }, { email: "joao@hotmail.com", nome: "", ativo: false, cursos: ["pcpe", "ppe"] }] };
+      alunos: [{ email: "maria@gmail.com", nome: "Maria Souza", ativo: true, cursos: ["pcpe"] }, { email: "joao@hotmail.com", nome: "", ativo: false, cursos: ["pcpe", "ppe"] },
+        { email: "ana.nova@gmail.com", nome: "Ana Lima", whatsapp: "(81) 98888-7777", ativo: true, cursos: [], autoCadastro: true }] };
     let n = 1; const id = () => "novo" + n++;
     const clone = x => JSON.parse(JSON.stringify(x));
     return {
@@ -252,8 +253,8 @@
     $("blocoAulas").hidden = !cursos.length; $("semCursos").hidden = !!cursos.length;
     $("checksLiberar").innerHTML = cursos.map(c => `<label><input type="checkbox" value="${esc(c.id)}">${esc(c.nome)}</label>`).join("") || `<span class="ajuda">Crie um curso primeiro.</span>`;
     const f = $("filtroCurso").value;
-    $("filtroCurso").innerHTML = `<option value="">Todos os cursos</option>` + cursos.map(c => `<option value="${esc(c.id)}">Só quem tem: ${esc(c.nome)}</option>`).join("");
-    $("filtroCurso").value = cursos.some(c => c.id === f) ? f : "";
+    $("filtroCurso").innerHTML = `<option value="">Todos os alunos</option><option value="__aguardando">Aguardando liberação (sem cursos)</option>` + cursos.map(c => `<option value="${esc(c.id)}">Só quem tem: ${esc(c.nome)}</option>`).join("");
+    $("filtroCurso").value = (f === "__aguardando" || cursos.some(c => c.id === f)) ? f : "";
     if (!editCurso) limparFormCurso();
     await carregarAulas();
   }
@@ -349,21 +350,27 @@
   let alunos = [];
 
   async function carregarAlunos() {
-    alunos = (await api.alunos()).sort((a, b) => a.email.localeCompare(b.email));
-    $("qtdAlunos").textContent = alunos.length;
+    // Quem está aguardando liberação aparece primeiro
+    alunos = (await api.alunos()).sort((a, b) => aguardando(b) - aguardando(a) || a.email.localeCompare(b.email));
+    const qtdEspera = alunos.filter(aguardando).length;
+    $("qtdAlunos").textContent = alunos.length + (qtdEspera ? ` · ${qtdEspera} aguardando` : "");
     desenharAlunos();
   }
+  const aguardando = a => a.ativo !== false && !(a.cursos || []).length;
 
   function desenharAlunos() {
     const q = $("buscaAluno").value.trim().toLowerCase(), fc = $("filtroCurso").value;
-    const lista = alunos.filter(a => (!q || a.email.includes(q) || String(a.nome || "").toLowerCase().includes(q))
-      && (!fc || (a.cursos || []).includes(fc)));
+    const lista = alunos.filter(a => (!q || a.email.includes(q) || String(a.nome || "").toLowerCase().includes(q) || String(a.whatsapp || "").includes(q))
+      && (!fc || (fc === "__aguardando" ? aguardando(a) : (a.cursos || []).includes(fc))));
+    const estado = a => !a.ativo ? `<span class="estado off">Bloqueado</span>`
+      : aguardando(a) ? `<span class="estado espera">Aguardando liberação</span>` : `<span class="estado on">Liberado</span>`;
     $("tabelaAlunos").innerHTML = lista.map(a => `
-      <tr><td><b>${esc(a.nome || "—")}</b><div class="ajuda" style="margin:0">${esc(a.email)}</div></td>
+      <tr><td><b>${esc(a.nome || "—")}</b><div class="ajuda" style="margin:0">${esc(a.email)}</div>
+        ${a.whatsapp ? `<div class="ajuda" style="margin:0">WhatsApp: ${esc(a.whatsapp)}</div>` : ""}</td>
       <td><div class="tags">${(a.cursos || []).map(id => `<span class="tag">${esc(nomeCurso(id))}</span>`).join("") || `<span class="ajuda" style="margin:0">Nenhum</span>`}</div></td>
-      <td><span class="estado ${a.ativo ? "on" : "off"}">${a.ativo ? "Liberado" : "Bloqueado"}</span></td>
+      <td>${estado(a)}</td>
       <td class="acoes-td">
-        <button class="btn peq" data-cursos="${esc(a.email)}">Cursos</button>
+        <button class="btn peq${aguardando(a) ? " primario" : ""}" data-cursos="${esc(a.email)}">${aguardando(a) ? "Liberar cursos" : "Cursos"}</button>
         <button class="btn peq" data-alternar="${esc(a.email)}">${a.ativo ? "Bloquear" : "Desbloquear"}</button>
         <button class="btn peq" data-senha="${esc(a.email)}">Reenviar senha</button>
       </td></tr>`).join("") || `<tr><td colspan="4" style="color:var(--suave)">Nenhum aluno encontrado.</td></tr>`;
