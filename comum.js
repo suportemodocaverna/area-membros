@@ -34,6 +34,8 @@ export function erroPt(e) {
   if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return "E-mail ou senha incorretos.";
   if (c.includes("api-key-not-valid")) return "Site ainda não configurado: preencha os dados do Firebase em config.js.";
   if (c.includes("invalid-email")) return "E-mail inválido.";
+  if (c.includes("email-already-in-use")) return "Já existe uma conta com esse e-mail. Use \"Entrar\" ou \"Esqueci minha senha\".";
+  if (c.includes("weak-password")) return "A senha precisa ter pelo menos 6 caracteres.";
   if (c.includes("too-many-requests")) return "Muitas tentativas. Aguarde alguns minutos e tente de novo.";
   if (c.includes("network")) return "Sem conexão. Verifique sua internet.";
   if (c.includes("permission-denied")) return "Sem permissão para esta ação.";
